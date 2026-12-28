@@ -58,6 +58,7 @@ done
 /bin/cp "$FAKE_PUBLIC_KEY" "$output"
 ''')
         self.write_adapter('gpg', '''
+[ "$1" = --homedir ] && [ -d "$2" ] && [ "$(stat -c %a "$2")" = 700 ] || exit 3
 case " $* " in
   *" --show-keys "*)
     printf 'pub:-:255:22:ABC:0:0:::::scESC:::::ed25519:::0:\\n'

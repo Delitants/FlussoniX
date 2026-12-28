@@ -56,8 +56,10 @@ downloaded_key="$temporary/archive-key"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
   --output "$downloaded_key" "${REPOSITORY_URL}/flussonix-archive-keyring.gpg"
 
+# A fresh Ubuntu install may have no root GnuPG home.
+mkdir -m 0700 "$temporary/gnupg"
 key_listing="$temporary/key-listing"
-gpg --batch --no-options --show-keys --with-colons --fingerprint \
+gpg --homedir "$temporary/gnupg" --batch --no-options --show-keys --with-colons --fingerprint \
   "$downloaded_key" >"$key_listing" 2>/dev/null || fail 'repository key is invalid'
 public_key_count=$(awk -F: '$1 == "pub" { count++ } END { print count + 0 }' "$key_listing")
 secret_key_count=$(awk -F: '$1 == "sec" { count++ } END { print count + 0 }' "$key_listing")
@@ -67,7 +69,7 @@ actual_fingerprint=$(awk -F: '$1 == "fpr" { print toupper($10); exit }' "$key_li
   fail 'repository key fingerprint does not match the pinned key'
 
 dearmored_key="$temporary/flussonix-archive-keyring.gpg"
-gpg --batch --yes --no-options --dearmor --output "$dearmored_key" \
+gpg --homedir "$temporary/gnupg" --batch --yes --no-options --dearmor --output "$dearmored_key" \
   "$downloaded_key" || fail 'repository key cannot be converted to a keyring'
 
 source_file="$temporary/flussonix.sources"

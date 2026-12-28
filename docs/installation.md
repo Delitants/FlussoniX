@@ -36,7 +36,7 @@ work=$(mktemp -d)
 curl -fsSL "$repo/install.sh" -o "$work/install.sh"
 curl -fsSL "$repo/flussonix-archive-keyring.gpg" -o "$work/archive-key.gpg"
 expected_fingerprint=$(sed -n 's/^EXPECTED_FINGERPRINT=//p' "$work/install.sh")
-actual_fingerprint=$(gpg --show-keys --with-colons --fingerprint \
+actual_fingerprint=$(GNUPGHOME="$work" gpg --show-keys --with-colons --fingerprint \
   "$work/archive-key.gpg" | awk -F: '$1 == "fpr" { print toupper($10); exit }')
 test -n "$expected_fingerprint"
 test "$actual_fingerprint" = "$expected_fingerprint"
@@ -45,7 +45,7 @@ test "$actual_fingerprint" = "$expected_fingerprint"
 Install the scoped keyring and deb822 source:
 
 ```bash
-gpg --batch --yes --dearmor --output "$work/flussonix-archive-keyring.gpg" \
+GNUPGHOME="$work" gpg --batch --yes --dearmor --output "$work/flussonix-archive-keyring.gpg" \
   "$work/archive-key.gpg"
 sudo install -m 0644 "$work/flussonix-archive-keyring.gpg" \
   /usr/share/keyrings/flussonix-archive-keyring.gpg
