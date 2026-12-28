@@ -14,12 +14,12 @@ python3 scripts/package-preview.py \
 ```
 
 For cross-compiled artifacts, pass the corresponding executable with `--binary`.
-The current x86-64 release binary links glibc and requires GLIBC 2.39;
-it is checked on Ubuntu 24.04. The packager checks ELF64 x86_64/aarch64 headers;
+The x86-64 release workflow compiles on Ubuntu 22.04 and verifies that the
+package requires at most glibc 2.35. The packager checks ELF64 x86_64/aarch64 headers;
 it does not establish libc, CPU, optional media-library or target-host
 compatibility. Run the extracted archive on its target host before
 publishing it. For native SRT playback or push, include a listener startup and
-encrypted media check against the target host's system libsrt 1.5. A static
+encrypted media check against the target host's system libsrt 1.4.4 or 1.5. A static
 musl test binary started on Ubuntu 24.04 but could not load the host's glibc
 libsrt; the tested glibc build loaded that library and delivered encrypted SRT.
 

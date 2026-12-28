@@ -53,11 +53,11 @@ jobs:
           set -euo pipefail
           prior="$RUNNER_TEMP/prior-package"
           mkdir "$prior"
-          gh release download v0.11.0 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'flussonix_0.11.0-1_amd64.deb*' --dir "$prior"
+          gh release download v0.12.0 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'flussonix_0.12.0-1_amd64.deb*' --dir "$prior"
           cd "$prior"
-          echo '4345a4238eac8109567914cae7524b53e77cf551f00d780877a7a0bc81d4c48d  flussonix_0.11.0-1_amd64.deb' | sha256sum --check
-          sha256sum --check flussonix_0.11.0-1_amd64.deb.sha256
+          echo '3212e222395642aae4f74c34cfc5aa20ba3b06a41f40a83a55927fd17fdb358f  flussonix_0.12.0-1_amd64.deb' | sha256sum --check
+          sha256sum --check flussonix_0.12.0-1_amd64.deb.sha256
       - name: Import protected signing subkey and build repository
         env:
           APT_SIGNING_SUBKEY_B64: ${{ secrets.APT_SIGNING_SUBKEY_B64 }}

@@ -67,8 +67,8 @@ class AptRepositoryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='flussonix-apt-test-')
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
-        self.current = self.package('0.12.0-1')
-        self.previous = self.package('0.11.0-1')
+        self.current = self.package('0.13.0-1')
+        self.previous = self.package('0.12.0-1')
 
     def package(self, version):
         build = self.directory / ('build-' + version)
@@ -173,6 +173,18 @@ class AptRepositoryTests(unittest.TestCase):
             f'pool/main/f/flussonix/{self.previous.name}',
             'flussonix-archive-keyring.gpg', 'install.sh', 'SHA256SUMS',
         }
+        for suite in ('jammy', 'resolute', 'bookworm', 'trixie'):
+            directory = repository / 'dists' / suite
+            expected.update(f'dists/{suite}/{name}' for name in (
+                'Release', 'InRelease', 'Release.gpg', 'main/binary-amd64/Packages',
+                'main/binary-amd64/Packages.gz'))
+            self.assertIn('Codename: ' + suite + '\n', (directory / 'Release').read_text())
+            index = directory / 'main/binary-amd64/Packages'
+            self.assertEqual(index.read_bytes(), gzip.decompress(index.with_suffix('.gz').read_bytes()))
+            self.assertEqual(index.read_text().count('Package: flussonix\n'), 1)
+            self.assertIn(self.current.name, index.read_text())
+            self.assertNotIn(self.previous.name, index.read_text())
+            self.verify_signatures(repository, suite)
         actual = {path.relative_to(repository).as_posix()
                   for path in repository.rglob('*') if path.is_file()}
         self.assertEqual(actual, expected)
@@ -215,7 +227,7 @@ class AptRepositoryTests(unittest.TestCase):
         listing = subprocess.run(
             ['gpg', '--batch', '--no-options', '--show-keys', '--with-colons',
              '--fingerprint', str(key)],
-            check=True, capture_output=True, text=True, timeout=10,
+            check=True, capture_output=True, text=True, timeout=10, env=self.gpg_env,
         ).stdout
         records = [line.split(':') for line in listing.splitlines()]
         self.assertEqual([row[0] for row in records if row[0] in {'pub', 'sub'}],
@@ -226,12 +238,12 @@ class AptRepositoryTests(unittest.TestCase):
         self.assertRegex(expected_signing, r'^[0-9A-F]{40}$')
         packets = subprocess.run(
             ['gpg', '--batch', '--no-options', '--list-packets', str(key)],
-            check=True, capture_output=True, text=True, timeout=10,
+            check=True, capture_output=True, text=True, timeout=10, env=self.gpg_env,
         ).stdout
         self.assertNotIn(':secret key packet:', packets)
         self.assertNotIn(':secret sub key packet:', packets)
 
-    def verify_signatures(self, repository):
+    def verify_signatures(self, repository, suite='noble'):
         with tempfile.TemporaryDirectory(prefix='flussonix-apt-verify-') as name:
             home = Path(name)
             home.chmod(0o700)
@@ -243,10 +255,10 @@ class AptRepositoryTests(unittest.TestCase):
             )
             for command in (
                 ['gpg', '--batch', '--verify',
-                 str(repository / 'dists/noble/InRelease')],
+                 str(repository / f'dists/{suite}/InRelease')],
                 ['gpg', '--batch', '--verify',
-                 str(repository / 'dists/noble/Release.gpg'),
-                 str(repository / 'dists/noble/Release')],
+                 str(repository / f'dists/{suite}/Release.gpg'),
+                 str(repository / f'dists/{suite}/Release')],
             ):
                 subprocess.run(
                     command, env=environment, check=True,

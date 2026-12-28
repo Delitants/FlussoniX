@@ -31,6 +31,7 @@ class InstallScriptTests(unittest.TestCase):
             'ID=ubuntu\nVERSION_ID="24.04"\n'
         )
         self.fake_bin.mkdir()
+        self.write_adapter('id', 'test "$1" = -u && echo 0\n')
         self.key.write_text('public-key-fixture\n')
         self.write_adapter('dpkg', '''
 if [ "$1" = "--print-architecture" ]; then
@@ -176,8 +177,28 @@ if [ "$1" = "-m" ]; then mode=$2; source=$3; destination=$4; else exit 2; fi
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertEqual(source.read_text().count('Types: deb'), 1)
 
+    def test_installer_selects_native_suite_and_rejects_other_distributions(self):
+        source = self.root / 'etc/apt/sources.list.d/flussonix.sources'
+        for os_id, version, suite in [
+            ('ubuntu', '22.04', 'jammy'), ('ubuntu', '24.04', 'noble'),
+            ('ubuntu', '26.04', 'resolute'), ('debian', '12', 'bookworm'),
+            ('debian', '13', 'trixie'), ('debian', '11', None),
+            ('debian', '24.04', None), ('ubuntu', '12', None), ('other', '13', None),
+        ]:
+            with self.subTest(os_id=os_id, version=version):
+                self.root.joinpath('etc/os-release').write_text(
+                    f'ID={os_id}\nVERSION_ID="{version}"\n')
+                result = self.run_script()
+                if suite:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(f'Suites: {suite}\n', source.read_text())
+                    source.unlink()
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(source.exists())
+
     def test_wrong_os_or_architecture_refuses_before_writes(self):
-        self.root.joinpath('etc/os-release').write_text('ID=ubuntu\nVERSION_ID="22.04"\n')
+        self.root.joinpath('etc/os-release').write_text('ID=ubuntu\nVERSION_ID="20.04"\n')
         result = self.run_script()
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.log.exists())

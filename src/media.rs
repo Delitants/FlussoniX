@@ -1577,7 +1577,7 @@ impl Engine {
             // M4F arrives as complete GOP objects. Read the bounded bridge at
             // media rate so HTTP TS late joins need not wait for the next GOP.
             if m4f_input {
-                cmd.args(["-readrate", "1"]);
+                cmd.arg("-re");
             }
             cmd.args([
                 "-probesize",

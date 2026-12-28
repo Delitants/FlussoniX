@@ -1,4 +1,4 @@
-//! Narrow Linux libsrt 1.5 C ABI. Declarations and option numbers are pinned to
+//! Narrow Linux libsrt 1.4.4 and 1.5 C ABI. Declarations and option numbers are pinned to
 //! https://github.com/Haivision/srt/blob/v1.5.4/srtcore/srt.h .
 //! A process-lifetime singleton keeps the library loaded and starts it once;
 //! each Socket uniquely owns its SRT descriptor. There are no Rust callbacks
@@ -68,6 +68,8 @@ fn system_library() -> Result<Library, &'static str> {
         for name in [
             "libsrt-gnutls.so.1.5",
             "libsrt.so.1.5",
+            "libsrt-gnutls.so.1.4",
+            "libsrt.so.1.4",
             "libsrt-gnutls.so",
             "libsrt.so",
         ] {
@@ -84,7 +86,7 @@ fn system_library() -> Result<Library, &'static str> {
             }
         }
     }
-    Err("system libsrt 1.5 is unavailable")
+    Err("system libsrt 1.4.4 or 1.5 is unavailable")
 }
 impl Api {
     fn load() -> Result<Self, &'static str> {
@@ -92,12 +94,12 @@ impl Api {
             return Err("SRT playback requires Linux");
         }
         let library = system_library()?;
-        // SAFETY: These exact signatures are the public libsrt 1.5 C API;
+        // SAFETY: These exact signatures are the shared libsrt 1.4.4/1.5 C API;
         // the Library is moved into Api and retained for the process lifetime.
         unsafe {
             let version: unsafe extern "C" fn() -> u32 = symbol(&library, b"srt_getversion\0")?;
-            if !(0x010500..0x010600).contains(&version()) {
-                return Err("system libsrt 1.5 is required");
+            if !(0x010404..0x010600).contains(&version()) {
+                return Err("system libsrt 1.4.4 or 1.5 is required");
             }
             let log: unsafe extern "C" fn(*mut c_void, Option<LogFn>) =
                 symbol(&library, b"srt_setloghandler\0")?;

@@ -19,12 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DEBIAN = ROOT / 'packaging/debian'
 BASE_DEPENDENCIES = [
     'ffmpeg',
-    'libsrt1.5-gnutls',
+    'libsrt1.5-gnutls | libsrt1.4-gnutls (>= 1.4.4)',
     'libsrtp2-1',
     'ca-certificates',
     'adduser',
     'init-system-helpers',
-    'libc6 (>= 2.39)',
 ]
 RECOMMENDS = ['tesseract-ocr', 'tesseract-ocr-eng', 'vainfo', 'intel-gpu-tools', 'pciutils']
 MAX_ARCHIVE = 1024 * 1024 * 1024
@@ -222,12 +221,12 @@ def verify_ffmpeg_contract(file_lister=None):
                 capture_output=True, text=True, timeout=10,
             )
             if result.returncode != 0:
-                raise ValueError('Ubuntu ffmpeg package metadata is unavailable')
+                raise ValueError('system ffmpeg package metadata is unavailable')
             return set(result.stdout.splitlines())
     files = set(file_lister('ffmpeg'))
     for executable in ('/usr/bin/ffmpeg', '/usr/bin/ffprobe'):
         if executable not in files:
-            raise ValueError(f'Ubuntu ffmpeg package does not provide {executable}')
+            raise ValueError(f'system ffmpeg package does not provide {executable}')
     return True
 
 

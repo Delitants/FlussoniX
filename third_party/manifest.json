@@ -1,6 +1,6 @@
 {
-  "cargo_lock_sha256": "241c99d4c95f579add3288a67e5762a27ac1c4a119204a7c237057925d0e4202",
-  "cargo_manifest_sha256": "89b183aa6c9a21c9f57f7d0c1d1f6a1fc37e61dc27a3d7bc40ca81974e6bac65",
+  "cargo_lock_sha256": "476923beff42cdad86bb2c6fc05cff1994f324ff4a60a2b3c95ba12916e73166",
+  "cargo_manifest_sha256": "e2d1841002b1b9d8bc54309a493a00fa9ba848804ae2d3de6a74c4a58cdc3d12",
   "format": 1,
   "notices_sha256": "2db88e27c5d126d9570fefc9d48fcbe401dfb5dd1ab7ff820fa05c5cf7a52e64",
   "packages": [

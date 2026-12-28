@@ -1,11 +1,13 @@
 # FlussoniX APT repository
 
-Build the Ubuntu 24.04 amd64 repository from one or two qualified packages:
+Build signed amd64 indexes for Debian 12 and 13 and Ubuntu 22.04, 24.04
+and 26.04 from one or two qualified packages. The pool is shared. Only
+Ubuntu 24.04 receives rollback versions earlier than v0.13.0.
 
 ```bash
 GNUPGHOME=/private/signing-home python3 scripts/build-apt-repository.py \
+  --package flussonix_0.13.0-1_amd64.deb \
   --package flussonix_0.12.0-1_amd64.deb \
-  --package flussonix_0.11.0-1_amd64.deb \
   --public-key flussonix-archive-keyring.gpg \
   --signing-fingerprint FULL_SIGNING_SUBKEY_FINGERPRINT \
   --output-dir apt

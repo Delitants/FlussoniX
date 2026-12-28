@@ -6,14 +6,15 @@ official Flussonic components.
 
 ## Install
 
-The first package release supports **Ubuntu 24.04 amd64**. Install FlussoniX,
+Supported on **Debian 12 and 13**, **Ubuntu 22.04**, **Ubuntu 24.04** and
+**Ubuntu 26.04** (amd64). Install FlussoniX,
 FFmpeg, FFprobe and the required runtime libraries with:
 
 ```bash
 curl -fsSL https://delitants.github.io/FlussoniX/apt/install.sh | sudo bash
 ```
 
-The installer adds the signed FlussoniX repository to Ubuntu for future APT
+The installer adds the signed FlussoniX repository to the system for future APT
 updates and opens the setup wizard when a terminal is available. For an
 unattended install, finish setup later:
 

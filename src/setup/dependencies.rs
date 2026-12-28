@@ -85,12 +85,12 @@ pub(crate) async fn inspect() -> Result<DependencyReport, SetupError> {
     let h264_aac_profile = if ffmpeg.available {
         profile().await
     } else {
-        ToolStatus::missing("install the Ubuntu ffmpeg package")
+        ToolStatus::missing("install the system ffmpeg package")
     };
     let srt = if crate::srt_playback::native_available() {
-        ToolStatus::available("system libsrt 1.5 is available")
+        ToolStatus::available("system libsrt is available")
     } else {
-        ToolStatus::missing("install libsrt1.5-gnutls")
+        ToolStatus::missing("install libsrt1.5-gnutls or libsrt1.4-gnutls on Ubuntu 22.04")
     };
     let srtp = if crate::direct_rtp::crypto::availability() {
         ToolStatus::available("system libsrtp2 is available")
@@ -132,7 +132,7 @@ async fn version(path: &Path, name: &str) -> ToolStatus {
             ToolStatus::available(first)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            ToolStatus::missing(format!("install the Ubuntu ffmpeg package for {name}"))
+            ToolStatus::missing(format!("install the system ffmpeg package for {name}"))
         }
         Ok(_) | Err(_) => ToolStatus::failed(format!("{name} readiness probe failed")),
     }

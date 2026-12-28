@@ -27,7 +27,7 @@ class PackageDebTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
 
     def fixture_archive(self, name='input', *, revision=REVISION, architecture='x86_64',
-                        version='0.12.0', extra_files=None, unlisted_files=None,
+                        version='0.13.0', extra_files=None, unlisted_files=None,
                         genuine=True):
         binary = Path('/bin/true').read_bytes()
         payload = {
@@ -109,7 +109,7 @@ class PackageDebTests(unittest.TestCase):
         archive, checksum = self.fixture_archive(output + '-archive')
         result, destination = self.build(archive, checksum, output)
         self.assertEqual(result.returncode, 0, result.stderr)
-        packages = list(destination.glob('flussonix_0.12.0-1_amd64.deb'))
+        packages = list(destination.glob('flussonix_0.13.0-1_amd64.deb'))
         self.assertEqual(len(packages), 1)
         return packages[0], archive
 
@@ -164,7 +164,7 @@ class PackageDebTests(unittest.TestCase):
         }
         with mock.patch.object(module, 'baselines', return_value=[baseline]):
             release = module.load_archive(
-                archive, digest, legacy_revision, current_version='0.12.0'
+                archive, digest, legacy_revision, current_version='0.13.0'
             )
         self.assertEqual(release['version'], '0.10.0')
         self.assertTrue(release['legacy'])
@@ -218,12 +218,13 @@ class PackageDebTests(unittest.TestCase):
                 current, value = line.split(': ', 1)
                 fields[current] = value
         self.assertEqual(fields['Package'], 'flussonix')
-        self.assertEqual(fields['Version'], '0.12.0-1')
+        self.assertEqual(fields['Version'], '0.13.0-1')
         self.assertEqual(fields['Architecture'], 'amd64')
+        self.assertIn('libc6 (>= ', fields['Depends'])
         depends = {item.strip() for item in fields['Depends'].split(',')}
         for dependency in [
-            'ffmpeg', 'libsrt1.5-gnutls', 'libsrtp2-1', 'ca-certificates',
-            'adduser', 'init-system-helpers', 'libc6 (>= 2.39)',
+            'ffmpeg', 'libsrt1.5-gnutls | libsrt1.4-gnutls (>= 1.4.4)', 'libsrtp2-1', 'ca-certificates',
+            'adduser', 'init-system-helpers',
         ]:
             self.assertIn(dependency, depends)
         self.assertEqual(
@@ -307,7 +308,7 @@ class PackageDebTests(unittest.TestCase):
         self.assertEqual(report['format'], 1)
         self.assertEqual(report['archive']['sha256'], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(report['archive']['source_revision'], REVISION)
-        self.assertEqual(report['package']['version'], '0.12.0-1')
+        self.assertEqual(report['package']['version'], '0.13.0-1')
         self.assertEqual(set(report['files']), {'/' + path for path in files})
         for path, row in report['files'].items():
             data = (extracted / path.removeprefix('/')).read_bytes()
@@ -449,6 +450,24 @@ class PackageDebTests(unittest.TestCase):
                 else:
                     self.assertFalse(source.exists())
                     self.assertFalse(key.exists())
+
+    def test_local_deb_selects_distribution_on_fresh_install(self):
+        for os_id, version, suite in [
+            ('ubuntu', '22.04', 'jammy'), ('ubuntu', '26.04', 'resolute'),
+            ('debian', '12', 'bookworm'), ('debian', '13', 'trixie'),
+        ]:
+            with self.subTest(suite=suite):
+                root, _, env = self.maintainer_environment(suite)
+                apt = root / 'usr/share/flussonix/apt'
+                apt.mkdir(parents=True)
+                for name in ('flussonix.sources', 'flussonix-archive-keyring.gpg'):
+                    shutil.copyfile(ROOT / 'packaging/apt' / name, apt / name)
+                (root / 'etc').mkdir()
+                (root / 'etc/os-release').write_text(f'ID={os_id}\nVERSION_ID="{version}"\n')
+                result = self.run_maintainer('postinst', 'configure', env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                source = root / 'etc/apt/sources.list.d/flussonix.sources'
+                self.assertIn(f'Suites: {suite}\n', source.read_text())
 
     def test_upgrade_preserves_active_and_enabled_axes_independently(self):
         for active in (False, True):

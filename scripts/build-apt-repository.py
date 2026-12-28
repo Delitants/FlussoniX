@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and verify the signed FlussoniX Ubuntu 24.04 APT repository."""
+"""Build and verify the signed FlussoniX Debian and Ubuntu APT repository."""
 import argparse
 import gzip
 import hashlib
@@ -21,6 +21,7 @@ APT_FILES = ROOT / 'packaging/apt'
 MAX_PACKAGE = 1024 * 1024 * 1024
 MAX_SIDECAR = 16 * 1024 * 1024
 MAX_FILES = 16384
+SUITES = ('noble', 'jammy', 'resolute', 'bookworm', 'trixie')
 REPOSITORY_URL = 'https://delitants.github.io/FlussoniX/apt'
 
 
@@ -274,29 +275,29 @@ def write_file(path, data, mode=0o644):
     path.chmod(mode)
 
 
-def release_metadata(repository):
+def release_metadata(repository, suite):
     options = {
         'Origin': 'FlussoniX', 'Label': 'FlussoniX', 'Suite': 'stable',
-        'Codename': 'noble', 'Architectures': 'amd64', 'Components': 'main',
+        'Codename': suite, 'Architectures': 'amd64', 'Components': 'main',
         'Description': 'FlussoniX signed package repository',
     }
     arguments = ['/usr/bin/apt-ftparchive']
     for field, value in options.items():
         arguments.extend(['-o', f'APT::FTPArchive::Release::{field}={value}'])
-    arguments.extend(['release', 'dists/noble'])
+    arguments.extend(['release', f'dists/{suite}'])
     return command(arguments, cwd=repository, timeout=30)
 
 
-def sign_release(repository, signing_home, signing_fingerprint):
+def sign_release(repository, suite, signing_home, signing_fingerprint):
     environment = gpg_environment(signing_home)
-    release = repository / 'dists/noble/Release'
+    release = repository / f'dists/{suite}/Release'
     common = ['/usr/bin/gpg', '--batch', '--yes', '--no-options',
               '--local-user', signing_fingerprint + '!', '--digest-algo', 'SHA256']
     command(common + ['--clearsign', '--output',
-                      str(repository / 'dists/noble/InRelease'), str(release)],
+                      str(repository / f'dists/{suite}/InRelease'), str(release)],
             environment=environment, timeout=30)
     command(common + ['--detach-sign', '--output',
-                      str(repository / 'dists/noble/Release.gpg'), str(release)],
+                      str(repository / f'dists/{suite}/Release.gpg'), str(release)],
             environment=environment, timeout=30)
 
 
@@ -335,11 +336,12 @@ def verify_repository(repository, primary_fingerprint, temporary):
     primaries = [row['fingerprint'] for row in key_records(listing) if row['kind'] == 'pub']
     if primaries != [primary_fingerprint]:
         raise ValueError('published archive key fingerprint changed')
-    command(['/usr/bin/gpg', '--batch', '--no-options', '--verify',
-             str(repository / 'dists/noble/InRelease')], environment=environment, timeout=20)
-    command(['/usr/bin/gpg', '--batch', '--no-options', '--verify',
-             str(repository / 'dists/noble/Release.gpg'),
-             str(repository / 'dists/noble/Release')], environment=environment, timeout=20)
+    for suite in SUITES:
+        command(['/usr/bin/gpg', '--batch', '--no-options', '--verify',
+                 str(repository / f'dists/{suite}/InRelease')], environment=environment, timeout=20)
+        command(['/usr/bin/gpg', '--batch', '--no-options', '--verify',
+                 str(repository / f'dists/{suite}/Release.gpg'),
+                 str(repository / f'dists/{suite}/Release')], environment=environment, timeout=20)
 
 
 def build(args):
@@ -376,18 +378,32 @@ def build(args):
             target.chmod(0o644)
             if sha256_file(target) != package['digest']:
                 raise ValueError('package changed while it was copied into the repository')
-        index_directory = repository / 'dists/noble/main/binary-amd64'
-        index_directory.mkdir(parents=True)
-        packages_index = command(
+        write_file(repository / 'flussonix-archive-keyring.gpg', exported_key)
+        write_file(repository / 'install.sh', render_install_script(primary_fingerprint), 0o755)
+        index = command(
             ['/usr/bin/apt-ftparchive', 'packages', 'pool/main/f/flussonix'],
             cwd=repository, timeout=30,
         )
-        write_file(index_directory / 'Packages', packages_index)
-        write_file(index_directory / 'Packages.gz', gzip.compress(packages_index, 9, mtime=0))
-        write_file(repository / 'dists/noble/Release', release_metadata(repository))
-        write_file(repository / 'flussonix-archive-keyring.gpg', exported_key)
-        write_file(repository / 'install.sh', render_install_script(primary_fingerprint), 0o755)
-        sign_release(repository, signing_home, args.signing_fingerprint)
+        # Packages through 0.12.x were qualified only on Ubuntu 24.04.
+        # Never advertise those builds to the new suites, even for rollback.
+        portable = {p['path'].name for p in packages if subprocess.run(
+            ['/usr/bin/dpkg', '--compare-versions', p['version'], 'ge', '0.13.0-1'],
+            check=False, timeout=10,
+        ).returncode == 0}
+        portable_index = b''.join(
+            stanza + b'\n\n' for stanza in index.rstrip().split(b'\n\n')
+            if any(b'Filename: pool/main/f/flussonix/' + name.encode() in stanza.splitlines()
+                   for name in portable)
+        )
+        for suite in SUITES:
+            packages_index = index if suite == 'noble' else portable_index
+            if not packages_index:
+                raise ValueError('a cross-distribution package is required')
+            index_directory = repository / 'dists' / suite / 'main/binary-amd64'
+            write_file(index_directory / 'Packages', packages_index)
+            write_file(index_directory / 'Packages.gz', gzip.compress(packages_index, 9, mtime=0))
+            write_file(repository / 'dists' / suite / 'Release', release_metadata(repository, suite))
+            sign_release(repository, suite, signing_home, args.signing_fingerprint)
         write_checksums(repository)
         verify_repository(repository, primary_fingerprint, temporary)
         os.replace(repository, args.output_dir)

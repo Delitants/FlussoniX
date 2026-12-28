@@ -15,10 +15,15 @@ register_repository() {
     return 0
   fi
   [ -r "$root/etc/os-release" ] || return 0
-  if ! ( . "$root/etc/os-release"
-         [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ] ); then
-    return 0
-  fi
+  . "$root/etc/os-release"
+  case "${ID:-}:${VERSION_ID:-}" in
+    ubuntu:22.04) suite=jammy ;;
+    ubuntu:24.04) suite=noble ;;
+    ubuntu:26.04) suite=resolute ;;
+    debian:12) suite=bookworm ;;
+    debian:13) suite=trixie ;;
+    *) return 0 ;;
+  esac
   apt="$root/etc/apt"
   sources="$apt/sources.list.d"
   keys="$root/usr/share/keyrings"
@@ -40,7 +45,12 @@ register_repository() {
   else
     install -m 0644 "$defaults/flussonix-archive-keyring.gpg" "$key"
   fi
-  install -m 0644 "$defaults/flussonix.sources" "$source"
+  staged=$(mktemp "$sources/.flussonix.XXXXXXXX")
+  trap 'rm -f -- "$staged"' EXIT
+  sed "s/^Suites: .*/Suites: $suite/" "$defaults/flussonix.sources" > "$staged"
+  chmod 0644 "$staged"
+  mv -f -- "$staged" "$source"
+  trap - EXIT
   printf '%s\n' 'FlussoniX APT repository added. Run apt update to refresh the package list.'
 }
 

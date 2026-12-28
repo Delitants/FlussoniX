@@ -1,6 +1,8 @@
 # Install, update or remove FlussoniX
 
-The signed APT repository supports Ubuntu 24.04 on amd64. The package installs
+The signed APT repository supports Debian 12 and 13 and Ubuntu 22.04, 24.04
+and 26.04 on amd64. On Ubuntu, enable Universe for the media libraries.
+The package installs
 FlussoniX, FFmpeg, FFprobe, native SRT/SRTP libraries, the web interface and a
 hardened systemd service. It does not use anything from `/opt/flussonic`.
 
@@ -49,10 +51,19 @@ GNUPGHOME="$work" gpg --batch --yes --dearmor --output "$work/flussonix-archive-
   "$work/archive-key.gpg"
 sudo install -m 0644 "$work/flussonix-archive-keyring.gpg" \
   /usr/share/keyrings/flussonix-archive-keyring.gpg
-cat > "$work/flussonix.sources" <<'EOF'
+. /etc/os-release
+case "$ID:$VERSION_ID" in
+  ubuntu:22.04) suite=jammy ;;
+  ubuntu:24.04) suite=noble ;;
+  ubuntu:26.04) suite=resolute ;;
+  debian:12) suite=bookworm ;;
+  debian:13) suite=trixie ;;
+  *) echo "Unsupported system" >&2; exit 1 ;;
+esac
+cat > "$work/flussonix.sources" <<EOF
 Types: deb
 URIs: https://delitants.github.io/FlussoniX/apt
-Suites: noble
+Suites: $suite
 Components: main
 Architectures: amd64
 Signed-By: /usr/share/keyrings/flussonix-archive-keyring.gpg
@@ -145,6 +156,8 @@ replace `/etc/flussonix` or `/var/lib/flussonix`.
 
 ## Qualified rollback
 
+The first Debian, Ubuntu 22.04 and Ubuntu 26.04 package is v0.13.0.
+Earlier packages are available only on Ubuntu 24.04.
 List versions retained by the repository, then install the exact qualified
 version for the release pair:
 
@@ -187,8 +200,8 @@ sudo apt install ./flussonix_VERSION-1_amd64.deb
 sudo flussonix --init
 ```
 
-The local package registers the signed FlussoniX repository on Ubuntu 24.04
-amd64, just like the one-command installer. It leaves existing FlussoniX
+The local package registers the signed FlussoniX repository on supported systems,
+just like the one-command installer. It leaves existing FlussoniX
 sources and custom keyrings in place. Run `sudo apt update` followed by
 `apt-cache policy flussonix` to check the versions available for updates.
 
@@ -196,7 +209,7 @@ Removing the package keeps the repository available for reinstallation. To
 unsubscribe from the default repository, remove
 `/etc/apt/sources.list.d/flussonix.sources` and run `sudo apt update`.
 
-A fully disconnected host also needs an Ubuntu package cache containing every
+A fully disconnected host also needs a distribution package cache containing every
 dependency. The FlussoniX package does not bundle system libraries or drivers.
 
 ## Release installation qualification
@@ -208,7 +221,7 @@ qualified package and the release candidate:
 ```bash
 sudo python3 scripts/qualify-apt-install.py \
   --repository /absolute/path/to/signed-apt-repository \
-  --current-version 0.12.0-1 \
+  --current-version 0.13.0-1 \
   --rootfs-dir /var/tmp/flussonix-apt-qualification
 ```
 

@@ -13,7 +13,7 @@ Listener mode accepts one incoming SRT sender:
 srt://0.0.0.0:9000?mode=listener&passphrase=choose-a-long-secret&pbkeylen=32&tsbpdmode=0
 ```
 
-The input uses the system **libsrt 1.5** library. FlussoniX receives encrypted
+The input uses system **libsrt 1.5** or **1.4.4** on Ubuntu 22.04. FlussoniX receives encrypted
 transport packets itself and gives FFmpeg only a local MPEG-TS pipe. The source
 URL, passphrase and stream ID do not appear in the decoder's command line.
 Secrets remain in the saved, access-controlled configuration and in process
