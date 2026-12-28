@@ -987,6 +987,52 @@ fn systemd_verify_uses_systemd_analyze_without_a_shell() {
 }
 
 #[test]
+fn systemd_249_verifies_staged_units_and_preserves_failures() {
+    let fixture = Fixture::new();
+    fixture.install_package_layout();
+    fs::write(
+        &fixture.layout.drop_in_staged,
+        b"[Service]\nRestart=always\n",
+    )
+    .unwrap();
+    for (message, expected_calls) in [
+        (
+            "Option --root is only supported for cat-config right now.\n",
+            2,
+        ),
+        ("flussonix.service: Invalid command", 1),
+    ] {
+        let recorded = RecordedCommands::new();
+        let runner = RecordingRunner::with_replies(
+            recorded.clone(),
+            &[(1, "", message), (1, "", "Invalid command")],
+        );
+        let mut manager = SystemdManager::with_runner(Box::new(runner));
+        assert!(
+            manager
+                .verify(&fixture.layout, &fixture.layout.drop_in_staged)
+                .is_err()
+        );
+        let calls = recorded.snapshot();
+        assert_eq!(calls.len(), expected_calls);
+        if expected_calls == 2 {
+            assert_eq!(calls[1].0, PathBuf::from("/usr/bin/env"));
+            let path = calls[1].1[0]
+                .to_str()
+                .unwrap()
+                .strip_prefix("SYSTEMD_UNIT_PATH=")
+                .unwrap();
+            let dirs: Vec<_> = std::env::split_paths(path).collect();
+            assert_eq!(dirs.len(), 2);
+            assert!(dirs[0].ends_with("etc/systemd/system"));
+            assert!(dirs[1].ends_with("usr/lib/systemd/system"));
+            assert_eq!(calls[1].1[1], "/usr/bin/systemd-analyze");
+            assert_eq!(calls[1].1[4], dirs[1].join("flussonix.service"));
+        }
+    }
+}
+
+#[test]
 fn systemd_verify_root_contains_implicit_targets_and_executable_marker() {
     struct InspectingRunner;
     impl systemd::CommandRunner for InspectingRunner {

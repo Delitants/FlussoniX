@@ -36,6 +36,7 @@ struct SystemCommandRunner;
 impl CommandRunner for SystemCommandRunner {
     fn run(&mut self, program: &Path, args: &[OsString]) -> Result<CommandOutput, SetupError> {
         let mut child = Command::new(program)
+            .env("LC_ALL", "C")
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -215,7 +216,29 @@ impl ServiceManager for SystemdManager {
             OsString::from(format!("--root={}", root.path().display())),
             OsString::from("/usr/lib/systemd/system/flussonix.service"),
         ];
-        let output = self.runner.run(Path::new(SYSTEMD_ANALYZE), &args)?;
+        let mut output = self.runner.run(Path::new(SYSTEMD_ANALYZE), &args)?;
+        // systemd 249 cannot verify with --root. Restrict its unit search
+        // path to the same staged drop-in and package unit directories.
+        if output.status != 0
+            && String::from_utf8_lossy(&output.stderr).trim()
+                == "Option --root is only supported for cat-config right now."
+        {
+            let paths =
+                std::env::join_paths([root.path().join("etc/systemd/system"), unit_dir.clone()])
+                    .map_err(|_| SetupError::service("invalid systemd verification directory"))?;
+            let mut search = OsString::from("SYSTEMD_UNIT_PATH=");
+            search.push(paths);
+            output = self.runner.run(
+                Path::new("/usr/bin/env"),
+                &[
+                    search,
+                    OsString::from(SYSTEMD_ANALYZE),
+                    OsString::from("verify"),
+                    OsString::from("--man=no"),
+                    unit_dir.join(UNIT).into_os_string(),
+                ],
+            )?;
+        }
         require_success("verify staged systemd unit", output.status, &output.stderr)
     }
 
