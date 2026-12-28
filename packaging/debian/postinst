@@ -7,6 +7,43 @@ dropins="$root/etc/systemd/system/flussonix.service.d"
 state="$root/var/lib/flussonix"
 marker="$root/run/flussonix/package-was-active"
 
+# Local .deb installs have no bootstrap step. Keep these files independent
+# of the package payload so APT still works after removal or rollback.
+register_repository() {
+  # Respect removal of the source after the first repository-aware install.
+  if [ -n "$1" ] && dpkg --compare-versions "$1" ge 0.12.0-1; then
+    return 0
+  fi
+  [ -r "$root/etc/os-release" ] || return 0
+  if ! ( . "$root/etc/os-release"
+         [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ] ); then
+    return 0
+  fi
+  apt="$root/etc/apt"
+  sources="$apt/sources.list.d"
+  keys="$root/usr/share/keyrings"
+  defaults="$root/usr/share/flussonix/apt"
+  key="$keys/flussonix-archive-keyring.gpg"
+  source="$sources/flussonix.sources"
+  for path in "$source" "$sources/flussonix.list"; do
+    [ ! -e "$path" ] && [ ! -L "$path" ] || return 0
+  done
+  for path in "$apt/sources.list" "$sources"/*.list "$sources"/*.sources; do
+    if [ -f "$path" ] && grep -Fq 'https://delitants.github.io/FlussoniX/apt' "$path"; then
+      return 0
+    fi
+  done
+  [ ! -L "$keys" ] && [ ! -L "$sources" ] && [ ! -L "$key" ] || return 0
+  mkdir -p "$keys" "$sources"
+  if [ -e "$key" ]; then
+    [ -f "$key" ] && cmp -s "$defaults/flussonix-archive-keyring.gpg" "$key" || return 0
+  else
+    install -m 0644 "$defaults/flussonix-archive-keyring.gpg" "$key"
+  fi
+  install -m 0644 "$defaults/flussonix.sources" "$source"
+  printf '%s\n' 'FlussoniX APT repository added. Run apt update to refresh the package list.'
+}
+
 case "${1:-}" in
   configure)
     for directory in "$config" "$dropins" "$state"; do
@@ -15,6 +52,7 @@ case "${1:-}" in
         exit 1
       fi
     done
+    register_repository "${2:-}"
     if ! getent passwd flussonix >/dev/null 2>&1; then
       adduser --system --group --home /var/lib/flussonix --no-create-home \
         --shell /usr/sbin/nologin flussonix

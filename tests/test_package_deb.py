@@ -244,10 +244,15 @@ class PackageDebTests(unittest.TestCase):
             'usr/lib/systemd/system/flussonix.service',
             'usr/lib/tmpfiles.d/flussonix.conf',
             'usr/share/flussonix/web/index.html',
+            'usr/share/flussonix/apt/flussonix-archive-keyring.gpg',
+            'usr/share/flussonix/apt/flussonix.sources',
             'usr/share/doc/flussonix/installation.md',
             'usr/share/doc/flussonix/LICENSE',
             'usr/share/doc/flussonix/NOTICE',
         })
+        apt = extracted / 'usr/share/flussonix/apt'
+        for f in apt.iterdir():
+            self.assertEqual(f.read_bytes(), (ROOT / 'packaging/apt' / f.name).read_bytes())
         all_paths = {path.relative_to(extracted).as_posix() for path in extracted.rglob('*')}
         self.assertIn('etc/flussonix', all_paths)
         self.assertIn('etc/systemd/system/flussonix.service.d', all_paths)
@@ -408,6 +413,42 @@ class PackageDebTests(unittest.TestCase):
         self.assertEqual(commands.count('adduser --system'), 1)
         self.assertIn('systemctl daemon-reload', commands)
         self.assertNotRegex(commands, r'systemctl (enable|start|restart|try-restart)')
+
+    def test_local_deb_installs_scoped_repository_without_overwriting_sources(self):
+        for case in ('fresh', 'upgrade', 'custom', 'legacy', 'duplicate', 'opt-out', 'other-os'):
+            with self.subTest(case=case):
+                root, _, env = self.maintainer_environment('repository-' + case)
+                apt = root / 'usr/share/flussonix/apt'
+                apt.mkdir(parents=True)
+                source = root / 'etc/apt/sources.list.d/flussonix.sources'
+                key = root / 'usr/share/keyrings/flussonix-archive-keyring.gpg'
+                for f in (source, key):
+                    shutil.copyfile(ROOT / 'packaging/apt' / f.name, apt / f.name)
+                source.parent.mkdir(parents=True)
+                version = '26.10' if case == 'other-os' else '24.04'
+                (root / 'etc/os-release').write_text(f'ID=ubuntu\nVERSION_ID="{version}"\n')
+                if case == 'custom':
+                    source.write_text('URIs: https://mirror.example/local\n')
+                if case == 'legacy':
+                    source.with_suffix('.list').write_text('deb https://mirror.example noble main\n')
+                if case == 'duplicate':
+                    shutil.copyfile(apt / source.name, source.with_name('other.sources'))
+                prior = {'upgrade': '0.11.0-1', 'opt-out': '0.12.0-1'}.get(case, '')
+                result = self.run_maintainer('postinst', 'configure', env, prior)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                if case in ('fresh', 'upgrade'):
+                    for f in (source, key):
+                        self.assertEqual(f.read_bytes(), (apt / f.name).read_bytes())
+                        self.assertEqual(f.stat().st_mode & 0o777, 0o644)
+                    self.assertIn('Signed-By: /usr/share/keyrings/' + key.name, source.read_text())
+                    self.assertIn('URIs: https://delitants.github.io/FlussoniX/apt', source.read_text())
+                    self.assertIn('Suites: noble', source.read_text())
+                elif case == 'custom':
+                    self.assertEqual(source.read_text(), 'URIs: https://mirror.example/local\n')
+                    self.assertFalse(key.exists())
+                else:
+                    self.assertFalse(source.exists())
+                    self.assertFalse(key.exists())
 
     def test_upgrade_preserves_active_and_enabled_axes_independently(self):
         for active in (False, True):

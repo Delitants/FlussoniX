@@ -338,6 +338,10 @@ def package(args):
         for name in ('preinst', 'postinst', 'prerm', 'postrm'):
             install_file(control_dir / name, read_regular(DEBIAN / name, 128 * 1024), 0o755, epoch)
 
+        for name in ('flussonix.sources', 'flussonix-archive-keyring.gpg'):
+            install_file(tree / 'usr/share/flussonix/apt' / name,
+                         read_regular(ROOT / 'packaging/apt' / name, 128 * 1024), 0o644, epoch)
+
         payload = release['payload']
         install_file(tree / 'usr/bin/flussonix', payload['bin/flussonix'][0], 0o755, epoch)
         for name, (data, mode) in sorted(payload.items()):

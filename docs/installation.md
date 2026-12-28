@@ -187,6 +187,15 @@ sudo apt install ./flussonix_VERSION-1_amd64.deb
 sudo flussonix --init
 ```
 
+The local package registers the signed FlussoniX repository on Ubuntu 24.04
+amd64, just like the one-command installer. It leaves existing FlussoniX
+sources and custom keyrings in place. Run `sudo apt update` followed by
+`apt-cache policy flussonix` to check the versions available for updates.
+
+Removing the package keeps the repository available for reinstallation. To
+unsubscribe from the default repository, remove
+`/etc/apt/sources.list.d/flussonix.sources` and run `sudo apt update`.
+
 A fully disconnected host also needs an Ubuntu package cache containing every
 dependency. The FlussoniX package does not bundle system libraries or drivers.
 

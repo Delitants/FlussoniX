@@ -1,0 +1,6 @@
+Types: deb
+URIs: https://delitants.github.io/FlussoniX/apt
+Suites: noble
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/flussonix-archive-keyring.gpg

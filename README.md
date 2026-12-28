@@ -13,7 +13,8 @@ FFmpeg, FFprobe and the required runtime libraries with:
 curl -fsSL https://delitants.github.io/FlussoniX/apt/install.sh | sudo bash
 ```
 
-The installer opens the setup wizard when a terminal is available. For an
+The installer adds the signed FlussoniX repository to Ubuntu for future APT
+updates and opens the setup wizard when a terminal is available. For an
 unattended install, finish setup later:
 
 ```bash
