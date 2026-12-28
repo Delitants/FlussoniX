@@ -103,6 +103,7 @@ pub trait ServiceManager {
 pub struct Layout {
     pub(crate) binary: PathBuf,
     pub(crate) base_unit: PathBuf,
+    merged_usr_unit: PathBuf,
     pub(crate) state_dir: PathBuf,
     pub(crate) credentials: PathBuf,
     pub(crate) credentials_staged: PathBuf,
@@ -125,6 +126,7 @@ impl Layout {
         Self {
             binary: root.join("usr/bin/flussonix"),
             base_unit: root.join("usr/lib/systemd/system/flussonix.service"),
+            merged_usr_unit: root.join("lib/systemd/system/flussonix.service"),
             state_dir: root.join("var/lib/flussonix"),
             credentials: config.join("credentials.env"),
             credentials_staged: config.join(".credentials.env.staged"),
@@ -179,7 +181,14 @@ pub(crate) fn evaluate_preflight(
         ));
     }
     validate_package_layout(layout, facts.trusted_uid, facts.service_uid)?;
-    if facts.unit_fragment != layout.base_unit {
+    // Older systemd versions report /lib on merged-/usr installations.
+    // Only that spelling may alias the verified package path.
+    let merged_usr = facts.unit_fragment == layout.merged_usr_unit
+        && facts
+            .unit_fragment
+            .canonicalize()
+            .is_ok_and(|target| target == layout.base_unit);
+    if facts.unit_fragment != layout.base_unit && !merged_usr {
         return Err(SetupError::invalid(
             "refusing to take over an unmanaged flussonix.service",
         ));

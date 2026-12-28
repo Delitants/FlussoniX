@@ -684,6 +684,28 @@ fn preflight_rejects_wrong_package_mode_without_changing_it() {
 }
 
 #[test]
+fn preflight_accepts_only_the_merged_usr_alias_of_the_packaged_service() {
+    let fixture = Fixture::new();
+    fixture.install_package_layout();
+    let root = fixture._root.path();
+    let mut facts = preflight_facts(&fixture);
+    facts.unit_fragment = root.join("lib/systemd/system/flussonix.service");
+    symlink("usr/lib", root.join("lib")).unwrap();
+    evaluate_preflight(&fixture.layout, ready_dependencies(), None, facts.clone()).unwrap();
+
+    fs::remove_file(root.join("lib")).unwrap();
+    fs::create_dir_all(facts.unit_fragment.parent().unwrap()).unwrap();
+    fs::copy(&fixture.layout.base_unit, &facts.unit_fragment).unwrap();
+    assert!(
+        evaluate_preflight(&fixture.layout, ready_dependencies(), None, facts.clone()).is_err()
+    );
+
+    facts.unit_fragment = root.join("operator.service");
+    symlink(&fixture.layout.base_unit, &facts.unit_fragment).unwrap();
+    assert!(evaluate_preflight(&fixture.layout, ready_dependencies(), None, facts).is_err());
+}
+
+#[test]
 fn preflight_rejects_unmanaged_service_fragment() {
     let fixture = Fixture::new();
     fixture.install_package_layout();
