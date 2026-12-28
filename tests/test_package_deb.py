@@ -27,7 +27,7 @@ class PackageDebTests(unittest.TestCase):
         self.directory = Path(self.temp.name)
 
     def fixture_archive(self, name='input', *, revision=REVISION, architecture='x86_64',
-                        version='0.11.0', extra_files=None, unlisted_files=None,
+                        version='0.12.0', extra_files=None, unlisted_files=None,
                         genuine=True):
         binary = Path('/bin/true').read_bytes()
         payload = {
@@ -109,7 +109,7 @@ class PackageDebTests(unittest.TestCase):
         archive, checksum = self.fixture_archive(output + '-archive')
         result, destination = self.build(archive, checksum, output)
         self.assertEqual(result.returncode, 0, result.stderr)
-        packages = list(destination.glob('flussonix_0.11.0-1_amd64.deb'))
+        packages = list(destination.glob('flussonix_0.12.0-1_amd64.deb'))
         self.assertEqual(len(packages), 1)
         return packages[0], archive
 
@@ -164,7 +164,7 @@ class PackageDebTests(unittest.TestCase):
         }
         with mock.patch.object(module, 'baselines', return_value=[baseline]):
             release = module.load_archive(
-                archive, digest, legacy_revision, current_version='0.11.0'
+                archive, digest, legacy_revision, current_version='0.12.0'
             )
         self.assertEqual(release['version'], '0.10.0')
         self.assertTrue(release['legacy'])
@@ -218,7 +218,7 @@ class PackageDebTests(unittest.TestCase):
                 current, value = line.split(': ', 1)
                 fields[current] = value
         self.assertEqual(fields['Package'], 'flussonix')
-        self.assertEqual(fields['Version'], '0.11.0-1')
+        self.assertEqual(fields['Version'], '0.12.0-1')
         self.assertEqual(fields['Architecture'], 'amd64')
         depends = {item.strip() for item in fields['Depends'].split(',')}
         for dependency in [
@@ -302,7 +302,7 @@ class PackageDebTests(unittest.TestCase):
         self.assertEqual(report['format'], 1)
         self.assertEqual(report['archive']['sha256'], hashlib.sha256(archive.read_bytes()).hexdigest())
         self.assertEqual(report['archive']['source_revision'], REVISION)
-        self.assertEqual(report['package']['version'], '0.11.0-1')
+        self.assertEqual(report['package']['version'], '0.12.0-1')
         self.assertEqual(set(report['files']), {'/' + path for path in files})
         for path, row in report['files'].items():
             data = (extracted / path.removeprefix('/')).read_bytes()
@@ -418,11 +418,11 @@ class PackageDebTests(unittest.TestCase):
                         name, active=active, enabled=enabled
                     )
                     before = self.run_maintainer(
-                        'preinst', 'upgrade', environment, '0.10.0-1'
+                        'preinst', 'upgrade', environment, '0.11.0-1'
                     )
                     self.assertEqual(before.returncode, 0, before.stderr)
                     after = self.run_maintainer(
-                        'postinst', 'configure', environment, '0.10.0-1'
+                        'postinst', 'configure', environment, '0.11.0-1'
                     )
                     self.assertEqual(after.returncode, 0, after.stderr)
                     commands = log.read_text()

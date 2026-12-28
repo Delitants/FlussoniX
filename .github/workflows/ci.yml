@@ -167,13 +167,13 @@ jobs:
           test "${#archives[@]}" -eq 1
           python3 scripts/smoke-release-archive.py --archive "${archives[0]}" \
             --revision "$GITHUB_SHA"
-          baseline_archive="$package_dir/flussonix-0.10.0-linux-x86_64-f2939b6f3e48.tar.gz"
+          baseline_archive="$package_dir/flussonix-0.11.0-linux-x86_64-700c2891d72d.tar.gz"
           curl --fail --location --retry 3 --retry-delay 2 \
             --proto '=https' --proto-redir '=https' --tlsv1.2 \
             --output "$baseline_archive" \
-            https://github.com/Delitants/FlussoniX/releases/download/v0.10.0/flussonix-0.10.0-linux-x86_64-f2939b6f3e48.tar.gz
+            https://github.com/Delitants/FlussoniX/releases/download/v0.11.0/flussonix-0.11.0-linux-x86_64-700c2891d72d.tar.gz
           printf '%s  %s\n' \
-            '4ff1e1bcaa9b0e0be1c4cb482ce7aa0eedb0b89570f6d544539038a9173ee0bc' \
+            '3f577d822bd860c2160038f2d28f1c3480126f067490f592b3f11429e1ddfa35' \
             "$baseline_archive" | sha256sum --check
           mkdir "$package_dir/previous" "$package_dir/current"
           tar --extract --gzip --file "$baseline_archive" \

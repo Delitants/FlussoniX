@@ -67,8 +67,8 @@ class AptRepositoryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='flussonix-apt-test-')
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
-        self.current = self.package('0.11.0-1')
-        self.previous = self.package('0.10.0-1')
+        self.current = self.package('0.12.0-1')
+        self.previous = self.package('0.11.0-1')
 
     def package(self, version):
         build = self.directory / ('build-' + version)

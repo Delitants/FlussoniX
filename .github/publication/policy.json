@@ -6,6 +6,7 @@
     "ee8dde620e4b454e12cf17a523125032d200ab95": ["docs/vendor-replica-discovery.md"]
   },
   "public_docs": [
+    "docs/adaptive-inputs.md",
     "docs/fxlink.md",
     "docs/installation.md",
     "docs/iptv-ha.md",

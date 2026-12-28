@@ -4,8 +4,8 @@ Build the Ubuntu 24.04 amd64 repository from one or two qualified packages:
 
 ```bash
 GNUPGHOME=/private/signing-home python3 scripts/build-apt-repository.py \
+  --package flussonix_0.12.0-1_amd64.deb \
   --package flussonix_0.11.0-1_amd64.deb \
-  --package flussonix_0.10.0-1_amd64.deb \
   --public-key flussonix-archive-keyring.gpg \
   --signing-fingerprint FULL_SIGNING_SUBKEY_FINGERPRINT \
   --output-dir apt

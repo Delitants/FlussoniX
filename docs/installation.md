@@ -199,7 +199,7 @@ qualified package and the release candidate:
 ```bash
 sudo python3 scripts/qualify-apt-install.py \
   --repository /absolute/path/to/signed-apt-repository \
-  --current-version 0.11.0-1 \
+  --current-version 0.12.0-1 \
   --rootfs-dir /var/tmp/flussonix-apt-qualification
 ```
 
