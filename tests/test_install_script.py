@@ -169,6 +169,7 @@ if [ "$1" = "-m" ]; then mode=$2; source=$3; destination=$4; else exit 2; fi
         self.assertIn('apt-get <update>', self.log.read_text())
         self.assertIn('apt-get <install> <-y> <flussonix>', self.log.read_text())
         self.assertIn('sudo flussonix --init', first.stdout)
+        self.assertNotIn("/dev/tty", first.stderr)
         self.assertNotIn('PASSWORD', source.read_text() + first.stdout + first.stderr)
 
         second = self.run_script()

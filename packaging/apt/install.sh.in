@@ -100,7 +100,7 @@ credentials="${ROOT_PREFIX}/etc/flussonix/credentials.env"
 flussonix="${ROOT_PREFIX}/usr/bin/flussonix"
 if [ -e "$credentials" ]; then
   printf '%s\n' 'FlussoniX is already initialized; existing configuration was preserved.'
-elif tty </dev/tty >/dev/null 2>&1; then
+elif tty >/dev/null 2>&1 </dev/tty; then
   [ -x "$flussonix" ] || fail 'the installed flussonix executable is unavailable'
   "$flussonix" --init </dev/tty >/dev/tty 2>/dev/tty
 else
