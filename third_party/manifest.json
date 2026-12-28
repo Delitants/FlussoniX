@@ -1,8 +1,8 @@
 {
-  "cargo_lock_sha256": "45669699b337e6e96df455c719a902adf791bad77def60e18c4c9c0c9f07e821",
-  "cargo_manifest_sha256": "739f6783312ef8d49604160449280b63b62253a5ba3c034b4d9954a3c948c27d",
+  "cargo_lock_sha256": "6bceb862d68f8dd43569c56eef70faeec7dad4b20508a6e581b021f40b5e8050",
+  "cargo_manifest_sha256": "6fbc6fb087cabce9e4629392b424fb0417d8cee3dd1524de6e09d2718dcb97dc",
   "format": 1,
-  "notices_sha256": "8ebfffdfedffe37b02cf8cb6202113dd7fddb01fa1a8991cd6e97076a7dff31a",
+  "notices_sha256": "2db88e27c5d126d9570fefc9d48fcbe401dfb5dd1ab7ff820fa05c5cf7a52e64",
   "packages": [
     {
       "declared_license": "MIT OR Apache-2.0",
@@ -2489,6 +2489,26 @@
       ],
       "name": "ring",
       "version": "0.17.14"
+    },
+    {
+      "declared_license": "MIT OR Apache-2.0",
+      "ecosystem": "rust",
+      "files": [
+        {
+          "bytes": 10847,
+          "path": "licenses/rust/roxmltree-0.20.0/LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+          "upstream_path": "LICENSE-APACHE"
+        },
+        {
+          "bytes": 1083,
+          "path": "licenses/rust/roxmltree-0.20.0/LICENSE-MIT",
+          "sha256": "fffe218c1e349e1d482a05677f2ce850502f88298174d77f6ac7c04821db7899",
+          "upstream_path": "LICENSE-MIT"
+        }
+      ],
+      "name": "roxmltree",
+      "version": "0.20.0"
     },
     {
       "declared_license": "Apache-2.0 OR MIT",

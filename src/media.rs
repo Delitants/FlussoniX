@@ -1267,6 +1267,7 @@ impl Engine {
         let hls_start_index = hls_candidate.as_ref().map(|(index, _)| *index);
         let mut selected_hls_index = None;
         let mut prepared_hls = None;
+        let mut prepared_audio = None;
         if let Some((first_index, _)) = hls_candidate {
             let inputs = cfg["inputs"].as_array().ok_or("stream has no input")?;
             let mut candidate = first_index;
@@ -1299,8 +1300,21 @@ impl Engine {
                 } else {
                     self.prepare_hls(&translated).await
                 };
+                let result = match (
+                    result,
+                    inputs[candidate]["flussonix_hls_audio_url"].as_str(),
+                ) {
+                    (Ok(video), Some(audio)) => {
+                        let translated = translate_input(audio)?;
+                        self.prepare_hls(&translated)
+                            .await
+                            .map(|a| (video, Some(a)))
+                    }
+                    (result, _) => result.map(|v| (v, None)),
+                };
                 match result {
-                    Ok(prepared) => {
+                    Ok((prepared, audio)) => {
+                        prepared_audio = audio;
                         selected_hls_index = Some(candidate);
                         prepared_hls = Some((candidate, input.to_owned(), prepared));
                         break;
@@ -1484,9 +1498,17 @@ impl Engine {
         let mut peer_hls = None;
         let mut owned_input = None;
         let mut proxy_hls_extensions = false;
+        let mut is_dash = false;
 
         let ts_input = input.starts_with("tshttp://") || input.starts_with("tshttps://");
-        let peer_ts = cfg["flussonix_peer_key"].is_string() && ts_input;
+        let peer_ts = cfg["flussonix_peer_key"].is_string()
+            && (ts_input
+                || url::Url::parse(input).is_ok_and(|u| {
+                    matches!(u.scheme(), "http" | "https" | "hls" | "hlss")
+                        && u.path().ends_with("/mpegts")
+                }));
+        let mut inspect_ts = peer_ts;
+        let profile = crate::transcoder::Profile::resolve_for_input(cfg, input)?;
         let allow_insecure_peer_http = cfg["flussonix_allow_insecure_peer_http"] == true;
         let mut tls_input = None;
         let mut direct_input = None;
@@ -1669,17 +1691,35 @@ impl Engine {
             .iter()
             .any(|prefix| input.starts_with(prefix))
             {
-                let live = input.starts_with("tshttps://")
-                    || input.starts_with("tshttp://")
-                    || ((input.starts_with("https://") || input.starts_with("http://"))
-                        && !url::Url::parse(&translated)
-                            .is_ok_and(|u| u.path().ends_with(".m3u8")));
+                is_dash = is_mpd(input);
+                let live = !is_dash
+                    && (input.starts_with("tshttps://")
+                        || input.starts_with("tshttp://")
+                        || ((input.starts_with("https://") || input.starts_with("http://"))
+                            && !url::Url::parse(&translated)
+                                .is_ok_and(|u| u.path().to_ascii_lowercase().ends_with(".m3u8"))));
+                inspect_ts = live && profile.audio_copy();
                 let proxy = crate::peer_hls::PeerHls::start_external_prepared(
                     prepared_hls.take().ok_or("media route changed")?,
                     inputs[index]["flussonix_tls_ca"].as_str().map(Path::new),
                     live,
+                    inspect_ts,
                 )
                 .await?;
+                let proxy = if let Some(audio) = prepared_audio.take() {
+                    let second = crate::peer_hls::PeerHls::start_external_prepared(
+                        audio,
+                        inputs[index]["flussonix_tls_ca"].as_str().map(Path::new),
+                        false,
+                        false,
+                    )
+                    .await?;
+                    proxy.adaptive(Some(second))
+                } else if is_dash {
+                    proxy.adaptive(None)
+                } else {
+                    proxy
+                };
                 translated = proxy.url.clone();
                 // Only the origin-scoped fetcher contacts this source. The
                 // decoder receives neither Basic credentials nor a peer key.
@@ -1770,7 +1810,6 @@ impl Engine {
                 },
             ]);
         }
-        let profile = crate::transcoder::Profile::resolve_for_input(cfg, input)?;
         profile.apply(&mut cmd);
         if owned_input.is_some()
             && peer_hls.is_none()
@@ -1820,7 +1859,7 @@ impl Engine {
             matches!(publishing, Some(PublicationInput::MpegTs)) && profile.audio_copy();
         let native_copy = (m4s_input || m4f_input || fxlink_input) && profile.full_copy();
         let native_audio_copy = (m4s_input || m4f_input || fxlink_input) && profile.audio_copy();
-        let copy_peer_ts = peer_ts && profile.audio_copy();
+        let copy_http_ts = inspect_ts && profile.audio_copy();
         // Original subtitle PES stays on stdout. The native decoder receives
         // only AV, either directly or through this owned tee connection.
         let av_listener = if subtitle_tracks == "preserve" && !native_copy {
@@ -1843,9 +1882,15 @@ impl Engine {
         };
         // Direct RTP can carry MPEG audio; the fMP4 slave needs AAC conversion
         // only for streams identified as AAC by the bounded MP2T probe.
-        let fmp4_filter = if native_audio_copy {
+        let fmp4_filter = if proxy_hls_extensions
+            && !is_dash
+            && profile.audio_copy()
+            && peer_hls.as_ref().unwrap().adts_audio().await
+        {
+            ":bsfs/a=aac_adtstoasc"
+        } else if native_audio_copy {
             "__NATIVE_FMP4_FILTER__"
-        } else if copy_peer_ts {
+        } else if copy_http_ts {
             "__PEER_FMP4_FILTER__"
         } else if inspect_publication {
             "__PUBLICATION_FMP4_FILTER__"
@@ -1857,7 +1902,7 @@ impl Engine {
             ""
         };
         let fmp4_failure =
-            if native_audio_copy || copy_publication || copy_peer_ts || proxy_hls_extensions {
+            if native_audio_copy || copy_publication || copy_http_ts || proxy_hls_extensions {
                 "onfail=ignore:"
             } else {
                 ""
@@ -1905,10 +1950,10 @@ impl Engine {
             dir.join("fmp4/index.m3u8").display()
         );
         let native_input = m4s_input || m4f_input || fxlink_input;
-        if !native_input && !peer_ts && !inspect_publication && !inspect_direct_mp2t {
+        if !native_input && !inspect_ts && !inspect_publication && !inspect_direct_mp2t {
             cmd.args(["-threads", "2", "-f", "tee", &output]);
         }
-        if !native_input && !peer_ts && !inspect_publication && !inspect_direct_mp2t {
+        if !native_input && !inspect_ts && !inspect_publication && !inspect_direct_mp2t {
             if let Some(target) = caption_target.as_deref() {
                 caption_output(&mut cmd, target, caption_separate);
             }
@@ -1916,7 +1961,7 @@ impl Engine {
         cmd.stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true);
-        let child = if native_input || peer_ts || inspect_publication || inspect_direct_mp2t {
+        let child = if native_input || inspect_ts || inspect_publication || inspect_direct_mp2t {
             None
         } else {
             Some(
@@ -1995,6 +2040,7 @@ impl Engine {
             input_protocol: match publishing {
                 Some(PublicationInput::Sdp { secure: true }) => "rtsps".into(),
                 Some(PublicationInput::Sdp { secure: false }) => "rtsp".into(),
+                _ if is_dash => "dash".into(),
                 _ => input.split("://").next().unwrap_or("unknown").into(),
             },
             restart_count,
@@ -2284,7 +2330,7 @@ impl Engine {
                         // Dropping the owned pipe delivers EOF to the packager.
                     }));
                     child
-                } else if peer_ts {
+                } else if inspect_ts {
                     let bridge=peer_hls.as_mut().unwrap();
                     let profile=tokio::select!{biased;_=cancel.cancelled()=>return,result=tokio::time::timeout(timeout,bridge.metadata())=>match result {Ok(profile)=>profile,Err(_)=>{w.failed("startup_timeout");return;}}};
                     let (audio,_video)=match profile {Ok(profile)=>profile,Err(reason)=>{w.failed(match reason.as_str(){"peer transport metadata exceeds limit"=>"metadata_limit","peer transport metadata timeout"=>"startup_timeout",_=>"input_closed"});return;}};
@@ -3153,6 +3199,28 @@ fn valid_file(file: &str) -> bool {
             || f.starts_with('g') && f.ends_with("_init.mp4"))
 }
 
+pub(crate) fn is_mpd(input: &str) -> bool {
+    (input.starts_with("http://") || input.starts_with("https://"))
+        && url::Url::parse(input).is_ok_and(|u| u.path().to_ascii_lowercase().ends_with(".mpd"))
+}
+pub(crate) fn hls_url(input: &str) -> Result<url::Url, String> {
+    let mut url = url::Url::parse(&translate_input(input)?).map_err(|_| "invalid HLS URL")?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || url.port() == Some(0)
+        || url.fragment().is_some()
+        || input.len() > 8192
+        || input.chars().any(char::is_control)
+        || !(input.starts_with("hlss://")
+            || input.starts_with("hls://")
+            || ((input.starts_with("http://") || input.starts_with("https://"))
+                && url.path().to_ascii_lowercase().ends_with(".m3u8")))
+    {
+        return Err("Use an HLS media playlist for both video and audio".into());
+    }
+    crate::http_basic::take_url_credentials(&mut url)?;
+    Ok(url)
+}
 pub fn translate_input(input: &str) -> Result<String, String> {
     let (scheme, rest) = input.split_once("://").ok_or("invalid input URL")?;
     let scheme = match scheme {

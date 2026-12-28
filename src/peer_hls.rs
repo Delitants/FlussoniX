@@ -1,6 +1,10 @@
 //! Origin-scoped native peer and verified external HLS/continuous MPEG-TS fetcher. FFmpeg receives only loopback URLs.
 //! URI lines and quoted URI attributes are resolved relative to their playlist
 //! (RFC 8216), then constrained to the configured HTTP(S) origin.
+mod adaptive;
+mod dash;
+mod modern;
+mod probe;
 use axum::{
     Router,
     body::Body,
@@ -99,6 +103,8 @@ pub(crate) async fn prepare_peer(
 }
 pub struct PeerHls {
     pub url: String,
+    fetcher: Fetcher,
+    audio: Option<Box<PeerHls>>,
     cancel: CancellationToken,
     profile: Option<tokio::sync::oneshot::Receiver<Result<Profile, String>>>,
 }
@@ -111,6 +117,9 @@ impl Drop for PeerHls {
 struct Fetcher {
     origin: Url,
     local: String,
+    adaptive: Arc<std::sync::OnceLock<adaptive::Adaptive>>,
+    modern: Arc<modern::State>,
+    samples: Arc<probe::Cache>,
     tokens: Arc<ResourceTokens>,
     client: reqwest::Client,
     key: Option<reqwest::header::HeaderValue>,
@@ -195,6 +204,9 @@ fn local_uri(f: &Fetcher, base: &Url, value: &str) -> Result<String, ()> {
     if !permitted(&f.origin, &url) {
         return Err(());
     }
+    if url.as_str().len() > 8192 {
+        return Err(());
+    }
     let resource = f.tokens.seal(&url)?;
     // Retain a safe extension for FFmpeg's media-format consistency checks.
     let extension = url
@@ -212,6 +224,10 @@ fn playlist(f: &Fetcher, base: &Url, bytes: &[u8]) -> Result<Bytes, ()> {
         return Err(());
     }
     let text = std::str::from_utf8(bytes).map_err(|_| ())?;
+    let text = f.modern.normalize(base, text)?;
+    rewrite(f, base, &text)
+}
+fn rewrite(f: &Fetcher, base: &Url, text: &str) -> Result<Bytes, ()> {
     let mut out = String::new();
     for line in text.lines() {
         if line.starts_with('#') {
@@ -234,7 +250,7 @@ fn playlist(f: &Fetcher, base: &Url, bytes: &[u8]) -> Result<Bytes, ()> {
                             out.push(',');
                         }
                         let attribute = &attributes[start..i];
-                        if let Some(value) = attribute.strip_prefix("URI=") {
+                        if let Some(value) = attribute.trim().strip_prefix("URI=") {
                             let uri = value
                                 .strip_prefix('"')
                                 .and_then(|v| v.strip_suffix('"'))
@@ -290,12 +306,47 @@ fn unexpected_text_media(bytes: &[u8]) -> bool {
     let mut chars = prefix.chars().take(32);
     chars.clone().count() == 32 && chars.all(|ch| !ch.is_control() || ch.is_whitespace())
 }
+async fn request(f: &Fetcher, url: &Url, headers: &HeaderMap) -> Result<reqwest::Response, ()> {
+    let get = |target: &Url| {
+        let mut req = f.client.get(target.clone());
+        if let Some(key) = &f.key {
+            req = req.header("X-Flussonix-Peer", key)
+        }
+        if let Some(range) = headers.get("range").filter(|_| !f.live) {
+            req = req.header("range", range)
+        }
+        req
+    };
+    if !f.live
+        && f.key.is_none()
+        && let Some(next) = f.modern.reload(url)
+    {
+        match get(&next).timeout(Duration::from_secs(6)).send().await {
+            Ok(response) if !matches!(response.status().as_u16(), 400 | 412 | 503) => {
+                return Ok(response);
+            }
+            Err(err) if !err.is_timeout() => return Err(()),
+            _ => {} // A lost live window or unavailable blocking reload needs a full playlist.
+        }
+    }
+    get(url).send().await.map_err(|_| ())
+}
 async fn fetch(
     f: &Fetcher,
     resource: &str,
     headers: &HeaderMap,
     slot: OwnedSemaphorePermit,
 ) -> Result<Response, ()> {
+    if !headers.contains_key("range") || headers.get("range").is_some_and(|v| v == "bytes=0-") {
+        if let Some(hit) = f.samples.take(resource) {
+            return Ok(hit);
+        }
+    }
+    if let Some(adaptive) = f.adaptive.get()
+        && matches!(resource, "entry" | "video" | "audio")
+    {
+        return adaptive.get(f, resource).await;
+    }
     if resource.len() > 16448 {
         return Err(());
     }
@@ -309,14 +360,8 @@ async fn fetch(
     let (prefix, response) = if f.live && f.inspected {
         f.prefetched.lock().unwrap().take().ok_or(())?
     } else {
-        let mut request = f.client.get(url.clone());
-        if let Some(key) = &f.key {
-            request = request.header("X-Flussonix-Peer", key);
-        }
-        if let Some(range) = headers.get("range").filter(|_| !f.live) {
-            request = request.header("range", range);
-        }
-        (Bytes::new(), request.send().await.map_err(|_| ())?)
+        let response = request(f, &url, headers).await?;
+        (Bytes::new(), response)
     };
     if !response.status().is_success() {
         return Err(());
@@ -463,6 +508,26 @@ async fn inspect_transport(
     .map_err(|_| "peer transport metadata timeout")?
 }
 impl PeerHls {
+    pub(crate) fn adaptive(mut self, audio: Option<PeerHls>) -> Self {
+        let source = match audio {
+            Some(audio) => {
+                let source = adaptive::Source::Pair(Box::new(audio.fetcher.clone()));
+                self.audio = Some(Box::new(audio));
+                source
+            }
+            None => adaptive::Source::Dash,
+        };
+        self.fetcher
+            .adaptive
+            .set(adaptive::Adaptive {
+                source,
+                state: Default::default(),
+            })
+            .ok()
+            .expect("new adaptive input");
+        self.url = format!("{}entry/resource.m3u8", self.fetcher.local);
+        self
+    }
     pub(crate) async fn metadata(&mut self) -> Result<Profile, String> {
         self.profile
             .take()
@@ -503,14 +568,15 @@ impl PeerHls {
         ca: Option<&std::path::Path>,
         live: bool,
     ) -> Result<Self, String> {
-        Self::start_external_prepared(prepare(input).await?, ca, live).await
+        Self::start_external_prepared(prepare(input).await?, ca, live, false).await
     }
     pub(crate) async fn start_external_prepared(
         prepared: PreparedOrigin,
         ca: Option<&std::path::Path>,
         live: bool,
+        inspect: bool,
     ) -> Result<Self, String> {
-        Self::start_inner(prepared, None, false, false, ca, Some(live)).await
+        Self::start_inner(prepared, None, false, inspect, ca, Some(live)).await
     }
     async fn start_inner(
         prepared: PreparedOrigin,
@@ -600,6 +666,9 @@ impl PeerHls {
         let f = Fetcher {
             origin: origin.clone(),
             local: local.clone(),
+            adaptive: Default::default(),
+            modern: Default::default(),
+            samples: Default::default(),
             tokens: Arc::new(ResourceTokens::new().map_err(|_| "cannot create peer media token")?),
             key,
             slots: Arc::new(Semaphore::new(if live { 1 } else { 8 })),
@@ -628,7 +697,9 @@ impl PeerHls {
             "/{}/{{resource}}/{{file}}",
             local.trim_end_matches('/').rsplit('/').next().unwrap()
         );
-        let app = Router::new().route(&route, get(resource)).with_state(f);
+        let app = Router::new()
+            .route(&route, get(resource))
+            .with_state(f.clone());
         let shutdown = cancel.clone();
         tokio::spawn(async move {
             let _ = axum::serve(listener, app)
@@ -636,6 +707,8 @@ impl PeerHls {
                 .await;
         });
         Ok(Self {
+            fetcher: f,
+            audio: None,
             url,
             cancel,
             profile,
@@ -757,7 +830,7 @@ mod external_origin_tests {
             PreparedOrigin::prepare_with(&input, |_, _| async move { Ok(vec![address]) })
                 .await
                 .unwrap();
-        let bridge = PeerHls::start_external_prepared(prepared, None, false)
+        let bridge = PeerHls::start_external_prepared(prepared, None, false, false)
             .await
             .unwrap();
         let client = reqwest::Client::builder().no_proxy().build().unwrap();

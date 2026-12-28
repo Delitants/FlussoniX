@@ -504,6 +504,10 @@ rust: ring 0.17.14 (Apache-2.0 AND ISC)
   third_party/licenses/rust/ring-0.17.14/src/polyfill/once_cell/LICENSE-MIT
   third_party/licenses/rust/ring-0.17.14/third_party/fiat/LICENSE
 
+rust: roxmltree 0.20.0 (MIT OR Apache-2.0)
+  third_party/licenses/rust/roxmltree-0.20.0/LICENSE-APACHE
+  third_party/licenses/rust/roxmltree-0.20.0/LICENSE-MIT
+
 rust: rustc-hash 2.1.3 (Apache-2.0 OR MIT)
   third_party/licenses/rust/rustc-hash-2.1.3/LICENSE-APACHE
   third_party/licenses/rust/rustc-hash-2.1.3/LICENSE-MIT

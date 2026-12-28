@@ -70,6 +70,7 @@ pub const KINDS: &[&str] = &[
     "balancers",
 ];
 const INPUT_FIELDS: &[&str] = &[
+    "flussonix_hls_audio_url",
     "url",
     "rtp",
     "flussonix_tls_ca",
@@ -79,7 +80,7 @@ const INPUT_FIELDS: &[&str] = &[
     "flussonix_rtsp_startup",
     "flussonix_rtsps_redirect_origins",
 ];
-const INPUT_FIELDS_DETAIL: &str = "supported input fields: url, RTSP rtp=udp and flussonix_rtsp_startup, RTSPS flussonix_rtsps_redirect_origins, verified TLS flussonix_tls_ca, direct RTP/SRTP flussonix_rtp, FXLink flussonix_fxlink/token";
+const INPUT_FIELDS_DETAIL: &str = "supported input fields: url, flussonix_hls_audio_url, RTSP rtp=udp and flussonix_rtsp_startup, RTSPS flussonix_rtsps_redirect_origins, verified TLS flussonix_tls_ca, direct RTP/SRTP flussonix_rtp, FXLink flussonix_fxlink/token";
 
 pub fn merge(old: &Value, patch: &Value) -> Value {
     if let Some(p) = patch.as_object() {
@@ -854,6 +855,24 @@ fn validate_root(root: &Value) -> Result<(), String> {
                         }
                         let u = input["url"].as_str().ok_or("input url required")?;
                         let scheme = u.split("://").next().unwrap_or("");
+                        if let Some(audio) = input.get("flussonix_hls_audio_url") {
+                            let video = crate::media::hls_url(u)?;
+                            let audio = crate::media::hls_url(
+                                audio.as_str().ok_or("HLS audio URL must be a string")?,
+                            )?;
+                            if video == audio || video.scheme() != audio.scheme() {
+                                return Err(
+                                    "Use separate HLS playlists with the same transport security"
+                                        .into(),
+                                );
+                            }
+                        }
+                        if crate::media::is_mpd(u)
+                            && url::Url::parse(u)
+                                .is_ok_and(|v| v.fragment().is_some() || v.port() == Some(0))
+                        {
+                            return Err("Invalid MPD input URL".into());
+                        }
                         crate::direct_rtp::config::Settings::input(input)?;
                         if scheme == "srt" {
                             crate::srt_input::Input::parse(u)?;
@@ -953,6 +972,16 @@ fn validate_root(root: &Value) -> Result<(), String> {
     for s in root["streams"].as_array().unwrap() {
         if let Some(effective) = effective(root, s["name"].as_str().unwrap()) {
             crate::transcoder::Profile::resolve(&effective, false)?;
+            if effective["flussonix_peer_key"].is_string()
+                && effective["inputs"].as_array().is_some_and(|inputs| {
+                    inputs.iter().any(|row| {
+                        row.get("flussonix_hls_audio_url").is_some()
+                            || row["url"].as_str().is_some_and(crate::media::is_mpd)
+                    })
+                })
+            {
+                return Err("MPD and paired HLS inputs cannot use a native peer key".into());
+            }
             if effective["inputs"]
                 .as_array()
                 .into_iter()

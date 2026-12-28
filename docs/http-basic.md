@@ -10,7 +10,7 @@ protected publications or become upstream credentials.
 Enter credentials in the existing Input URL field, for example
 `hlss://username:password@origin.example/live/index.m3u8`. Percent-encode reserved
 characters in the username/password. The profile supports HLS/HLSS, TSHTTP/TSHTTPS,
-raw HTTP(S) HLS/continuous TS and M4S/M4SS/M4F/M4FS inputs. Keep the existing
+raw HTTP(S) DASH/HLS/continuous TS and M4S/M4SS/M4F/M4FS inputs. Keep the existing
 TLS CA field for a private CA; secure inputs verify trust and identity before
 sending application data. Saved HLSS/TSHTTPS/HTTPS input validation uses the same
 Basic parser as the fetcher. Valid UTF-8 credentials persist and inherit through
@@ -24,8 +24,8 @@ FFmpeg receives only a local URL. Native M4 control/segment requests use the
 same credentials. Basic credentials cannot be combined with a native peer key.
 Uncredentialed HTTP-family inputs use the same fetcher. `hls://` and `hlss://`
 identify playlists, including URLs without a `.m3u8` suffix; ordinary HTTP(S)
-URLs ending in `.m3u8` are also playlists. `tshttp://`, `tshttps://`, and ordinary
-HTTP(S) URLs without that suffix are handled as continuous MPEG-TS. Use `hls://`
+URLs ending in `.m3u8` are also playlists. The `.mpd` suffix selects [DASH](adaptive-inputs.md).
+Other HTTP(S) URLs, `tshttp://` and `tshttps://` select continuous MPEG-TS. Use `hls://`
 or `hlss://` for an extensionless playlist. Nested HLS segment, key, and
 playlist URIs cannot leave the configured origin.
 Redirects and HLS URI references must remain on the same normalized HTTP(S)

@@ -1734,3 +1734,28 @@ test('source activation modes preserve all static selected and on demand in dire
   }
  } finally {await request.delete(uri,{headers});}
 });
+
+test('Paired HLS audio is saved on its input and cleared for DASH',async({page,request})=>{
+ const headers={Authorization:'Basic '+Buffer.from((process.env.FLUSSONIX_ADMIN_USER||'admin')+':'+process.env.FLUSSONIX_ADMIN_PASSWORD).toString('base64')};
+ const name='ui-hls-pair-'+Date.now();
+ const endpoint='/streamer/api/v3/streams/'+name;
+ const video='https://video.example/live.m3u8',audio='https://audio.example/live.m3u8';
+ try{
+  expect((await request.put(endpoint,{headers,data:{$reset:true,static:false,inputs:[{url:video}]}})).ok()).toBeTruthy();
+  await page.getByRole('button',{name,exact:true}).click();
+  await page.getByRole('button',{name:'Edit stream',exact:true}).click();
+  const field=page.getByLabel('Separate HLS audio URL',{exact:true});
+  await field.fill(audio);
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await(await request.get(endpoint,{headers})).json()).config_on_disk.inputs).toEqual([{url:video,flussonix_hls_audio_url:audio}]);
+  await page.getByRole('button',{name:'Edit stream',exact:true}).click();
+  await expect(field).toHaveValue(audio);
+  const dash='https://video.example/manifest.mpd';
+  await page.getByLabel('Input URL',{exact:true}).fill(dash);
+  await expect(field).toHaveCount(0);
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect((await(await request.get(endpoint,{headers})).json()).config_on_disk.inputs).toEqual([{url:dash}]);
+ }finally{await request.delete(endpoint,{headers})}
+});
