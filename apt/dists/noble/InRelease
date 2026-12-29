@@ -4,34 +4,34 @@ Hash: SHA256
 Architectures: amd64
 Codename: noble
 Components: main
-Date: Mon, 28 Dec 2026 11:28:42 +0000
+Date: Tue, 29 Dec 2026 03:56:57 +0000
 Description: FlussoniX signed package repository
 Label: FlussoniX
 Origin: FlussoniX
 Suite: stable
 MD5Sum:
- cf1ebf0d9179b94b1e101293c75d7466             1984 main/binary-amd64/Packages
- 8b51c45d0e316c91df183abba8435a28              864 main/binary-amd64/Packages.gz
+ aecff58a0ef28fe10bc4895c73b9f2cd             2014 main/binary-amd64/Packages
+ c668cebaf0410a366fd271c746c0d9cd              879 main/binary-amd64/Packages.gz
 SHA1:
- 9286661f66b2b75a6862ba9d9b5765c96a2dd264             1984 main/binary-amd64/Packages
- 11203cb299446752562ef270fa9ca632996b14f6              864 main/binary-amd64/Packages.gz
+ 412d8ac85a855a79de0d0966695260cb1b96ee1c             2014 main/binary-amd64/Packages
+ ccdb8f5a8ca026d04b448c03bdf4215db4725330              879 main/binary-amd64/Packages.gz
 SHA256:
- 5c9c3e790d2fd0ab364e4f43ee3d21a0a79152bea968f89a63863b7368038d1c             1984 main/binary-amd64/Packages
- f23b1c0d49a03a03e65500409e7083eb5a689fba4f35ad3654f45bbfb03f1cc5              864 main/binary-amd64/Packages.gz
+ 4d6e4e56ebe34534d9f15bc0fa576ea71bd50601880fc8ded3e4a2da52ac203c             2014 main/binary-amd64/Packages
+ 0572a5343ab636fd1ebd0bb9a92ebe2af72304a53e5b03f7a70a754f9f731b92              879 main/binary-amd64/Packages.gz
 SHA512:
- af061321609e1cab32e6803bff7dad4821368e06c007c6e81ac9646d49243622becdf4aad657b621f6e042661e3ec1091b7c10ae2d3b053ea37ecda2e4fda4a7             1984 main/binary-amd64/Packages
- afb0c027a5e395a6f5316d2b34066ec9e7f6248b673279193dbf756ca4a45b29272c3b4607555494e0e808076a629ef571607ce124524356bb7061a5796ca6cd              864 main/binary-amd64/Packages.gz
+ 9835cdd54d2bb22763d62e7b6f8c9ff3a71541aeaada218f8c2f00cb5d936ad8173cf791080070b57025f2e55d156bc6442b229cf9f539707eb5c36c1e62367b             2014 main/binary-amd64/Packages
+ 04ecb49e35ed8211a920d51b47ed42d5b8a646d2c73f8cf1f3542e079184d5cf7a43cd826e65c05a5dbe4b01d49d7b7434ce491742d41ceae5eeacb7ac818653              879 main/binary-amd64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQGzBAEBCAAdFiEEbwIuf2L18jdcJKE81pOwuwrsRiAFAmsyR+oACgkQ1pOwuwrs
-RiCG6QwAspS5I6wT5P5E7J9JKZqaIJ7mqlDRUqSN929dQYc2ebbTcxTIC4jZ9/N5
-PjfdK5fwiwerYb+bC0UpTfpeQMrTORyYBVm7fsvSq9LwYk+wyOxz0R70Ej6OD79B
-NZH5CTBnL7ETHAFO2Nya9JPI1/fMg561m0HHdcEj6MxaHkP5gaAKp+MNfXRBjXUv
-rMm7xD3Ir7dC9Wm+2DDlrXzLarLn/WlrwqOSuN/XJkhL9QyhlNb4FL2Apl4R3xbx
-JkwfkgdEutIAZ30LY6I1jdt/FEWHQYW28yf1uhaWL2RyJ9xBdp4xUmM19vZTRL6Z
-9C+lA+15tUgP07+Jrej/Y0LFI1OfmbmBnlYolRdjTHcLEHG01n0vDNOCLWVmbBHt
-A7T9BGQMgMpgxOWWjMDHR5xigGXuKP/aAH++EFTOSxNVBa42ZosEkuoCjlW4Pzwv
-frFNj/2ua0mjKrCcvfpAq4ngs94ZdWbGYqnVi/rcRUx+2XY/cvhrIZPONKm1MgcB
-oX1aONJW
-=ZlKC
+iQGzBAEBCAAdFiEEbwIuf2L18jdcJKE81pOwuwrsRiAFAmszL4kACgkQ1pOwuwrs
+RiDz+Av+K6dTnoXyW3KWx4fYRmlVBSDckK5v/7tSCRUcKTR25eF2DCnmL5IpKiQl
+1p3vqnpOJx98URIsuexsREKWeRtBtW/0IUVAw+xVYN4GeSkwvzSP36tkMRAq7Kzw
+4b5L+hkW2a1+9v4f6FR3fFnjc9HfRG5k6pbpVrb/M1Ok4O3B2WqW2to5umKyJ6F2
+Cqz3BOXV1AWKlAx5EGOWkwestj5zfZrvziwrcPlR9ZPDMxLxRzh8f72BLhZzp91B
+7dtAo46r/BK3HnCx3OnriSEttQTfwHdQaiV/c62aunpdZ1o/CFqQa3Brddks3rQw
+Y+J6lq+qdKy9YMzmc3EtMyIIW8marxGU7wF9+N2lg4LNw8Xh7VauRyZkqX2YoDMe
+mc9XjbNa/UmFikwizYSigFl0bada2oqUOSryXUaB7O1Va5ml5iwpbZmYX3FUWpK3
+x3uB1PblatpwxGBlyUR1hEIfuZhfzsWo3lIZ4KVPRe8mUkXn/5f/HxGv1Ym79shA
+dXFtmj9p
+=PuRC
 -----END PGP SIGNATURE-----

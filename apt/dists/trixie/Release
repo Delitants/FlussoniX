@@ -1,0 +1,20 @@
+Architectures: amd64
+Codename: trixie
+Components: main
+Date: Tue, 29 Dec 2026 03:56:57 +0000
+Description: FlussoniX signed package repository
+Label: FlussoniX
+Origin: FlussoniX
+Suite: stable
+MD5Sum:
+ 27543536479eada1a9fe0b2a2abe643c             1022 main/binary-amd64/Packages
+ 3fa52207c6ff1406e6c807e18dc6719e              672 main/binary-amd64/Packages.gz
+SHA1:
+ c81f86d1fb963e5e554637413a7fd3d7e35c6ad8             1022 main/binary-amd64/Packages
+ bf3f6a51592f746ebc284bc93d4ad0221a4b1ad3              672 main/binary-amd64/Packages.gz
+SHA256:
+ cc9fc7c73bce78badb87edb19232821e868d1f1a5f98bafcf06ed93774540287             1022 main/binary-amd64/Packages
+ 3258a368219103ec2bcc517327d7092f7f5ad037c0ab33bdf6e21dfe0bfbd2ff              672 main/binary-amd64/Packages.gz
+SHA512:
+ 2ec94b6c05788a0e77895df8a587e6dab7ac1ff67b83156ee693e062170955fef93753b9ed1243b20be15f359c2dc7877dfccb793ab9bfbf647e90c6164ef9d5             1022 main/binary-amd64/Packages
+ 869117c67c7d0ad4b2d7e9297104e0d2b4c29039d268c472d92954acb0ab7951961c79c539abd6489105c59a9e9d4c72800adb310d6d4b3f1473b640c4109785              672 main/binary-amd64/Packages.gz

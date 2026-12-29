@@ -17,13 +17,19 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 os_release="${ROOT_PREFIX}/etc/os-release"
-[ -f "$os_release" ] || fail 'Ubuntu release information is unavailable'
+[ -f "$os_release" ] || fail 'OS release information is unavailable'
 ID=
 VERSION_ID=
 # This file is package-manager owned on the supported host.
 . "$os_release"
-[ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ] ||
-  fail 'only Ubuntu 24.04 is supported by this repository'
+case "${ID:-}:${VERSION_ID:-}" in
+  ubuntu:22.04) suite=jammy ;;
+  ubuntu:24.04) suite=noble ;;
+  ubuntu:26.04) suite=resolute ;;
+  debian:12) suite=bookworm ;;
+  debian:13) suite=trixie ;;
+  *) fail 'supported releases are Debian 12 or 13 and Ubuntu 22.04, 24.04 or 26.04' ;;
+esac
 
 [ "$(dpkg --print-architecture)" = amd64 ] ||
   fail 'only the amd64 architecture is supported by this repository'
@@ -56,7 +62,7 @@ downloaded_key="$temporary/archive-key"
 curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
   --output "$downloaded_key" "${REPOSITORY_URL}/flussonix-archive-keyring.gpg"
 
-# A fresh Ubuntu install may have no root GnuPG home.
+# A fresh install may have no root GnuPG home.
 mkdir -m 0700 "$temporary/gnupg"
 key_listing="$temporary/key-listing"
 gpg --homedir "$temporary/gnupg" --batch --no-options --show-keys --with-colons --fingerprint \
@@ -76,7 +82,7 @@ source_file="$temporary/flussonix.sources"
 cat >"$source_file" <<EOF
 Types: deb
 URIs: ${REPOSITORY_URL}
-Suites: noble
+Suites: ${suite}
 Components: main
 Architectures: amd64
 Signed-By: /usr/share/keyrings/flussonix-archive-keyring.gpg
