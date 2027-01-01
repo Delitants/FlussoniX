@@ -30,7 +30,11 @@ for image in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12-slim debian:13-sli
         sleep .25
       done
       kill -0 "$daemon"
-      curl --fail-with-body -sS -u "admin:$FLUSSONIX_ADMIN_PASSWORD" -X PUT         -H "Content-Type: application/json"         http://127.0.0.1:18210/streamer/api/v3/streams/owned         -d "{"inputs":[{"url":"testsrc://"}],"static":false}" >/dev/null
+      curl --fail-with-body -sS -u "admin:$FLUSSONIX_ADMIN_PASSWORD" -X PUT \
+        -H "Content-Type: application/json" \
+        http://127.0.0.1:18210/streamer/api/v3/streams/owned \
+        -d "{\"inputs\":[{\"url\":\"testsrc://\"}],\"static\":false}" \
+        >/run/config-response || { cat /run/config-response; exit 1; }
       timeout -k 2 45 ffmpeg -nostdin -hide_banner -loglevel error -threads 1         -passphrase "$FLUSSONIX_SRT_PLAY_PASSPHRASE"         -i "srt://127.0.0.1:18211?mode=caller&latency=120000&streamid=#!::r=owned,m=request,u=local"         -map 0:v:0 -frames:v 8 -f framemd5 /run/proof
       test "$(grep -c "^0," /run/proof)" = 8
       echo "$ID $VERSION_ID arm64 installation and encrypted SRT passed"
