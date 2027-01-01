@@ -197,6 +197,21 @@ if [ "$1" = "-m" ]; then mode=$2; source=$3; destination=$4; else exit 2; fi
                     self.assertNotEqual(result.returncode, 0)
                     self.assertFalse(source.exists())
 
+    def test_arm64_writes_native_source_on_every_distribution(self):
+        for os_id, version, suite in [
+            ('ubuntu', '22.04', 'jammy'), ('ubuntu', '24.04', 'noble'),
+            ('ubuntu', '26.04', 'resolute'), ('debian', '12', 'bookworm'),
+            ('debian', '13', 'trixie'),
+        ]:
+            with self.subTest(suite=suite):
+                self.root.joinpath('etc/os-release').write_text(f'ID={os_id}\nVERSION_ID="{version}"\n')
+                result = self.run_script(FAKE_ARCH='arm64')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                source = self.root / 'etc/apt/sources.list.d/flussonix.sources'
+                self.assertIn('Architectures: arm64\n', source.read_text())
+                self.assertIn(f'Suites: {suite}\n', source.read_text())
+                source.unlink()
+
     def test_wrong_os_or_architecture_refuses_before_writes(self):
         self.root.joinpath('etc/os-release').write_text('ID=ubuntu\nVERSION_ID="20.04"\n')
         result = self.run_script()
@@ -205,7 +220,7 @@ if [ "$1" = "-m" ]; then mode=$2; source=$3; destination=$4; else exit 2; fi
         self.assertFalse(self.root.joinpath('usr/share/keyrings').exists())
 
         self.root.joinpath('etc/os-release').write_text('ID=ubuntu\nVERSION_ID="24.04"\n')
-        result = self.run_script(FAKE_ARCH='arm64')
+        result = self.run_script(FAKE_ARCH='armhf')
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.log.exists())
         self.assertFalse(self.root.joinpath('usr/share/keyrings').exists())

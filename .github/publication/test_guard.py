@@ -60,14 +60,15 @@ def qualified_run_evidence():
 
 class PublicationGuardTests(unittest.TestCase):
     def qualified_release_files(self, directory, *, version="1.2.3",
-                                revision=QUALIFIED_SHA):
+                                revision=QUALIFIED_SHA, arch="x86_64"):
         root = pathlib.Path(directory)
-        prefix = f"flussonix-{version}-linux-x86_64-{revision[:12]}"
+        prefix = f"flussonix-{version}-linux-{arch}-{revision[:12]}"
+        debarch = {"x86_64":"amd64","aarch64":"arm64"}[arch]
         archive = root / f"{prefix}.tar.gz"
         manifest = {
             "format": 1, "name": "FlussoniX", "version": version,
             "source_revision": revision, "source_date_epoch": 1_700_000_000,
-            "architecture": "x86_64", "files": {},
+            "architecture": arch, "files": {},
         }
         with tarfile.open(archive, "w:gz") as output:
             directory_info = tarfile.TarInfo(prefix)
@@ -91,11 +92,11 @@ class PublicationGuardTests(unittest.TestCase):
         (tree / "DEBIAN/control").write_text(
             "Package: flussonix\n"
             f"Version: {version}-1\n"
-            "Section: video\nPriority: optional\nArchitecture: amd64\n"
+            f"Section: video\nPriority: optional\nArchitecture: {debarch}\n"
             "Maintainer: FlussoniX Test <test@flussonix.invalid>\n"
             "Description: publication fixture\n"
         )
-        package = root / f"flussonix_{version}-1_amd64.deb"
+        package = root / f"flussonix_{version}-1_{debarch}.deb"
         subprocess.run(
             ["dpkg-deb", "--root-owner-group", "-Zxz", "--build",
              str(tree), str(package)],
@@ -109,11 +110,11 @@ class PublicationGuardTests(unittest.TestCase):
             "format": 1,
             "archive": {
                 "sha256": archive_digest, "source_revision": revision,
-                "version": version, "architecture": "x86_64", "legacy": False,
+                "version": version, "architecture": arch, "legacy": False,
             },
             "package": {
                 "name": "flussonix", "version": f"{version}-1",
-                "architecture": "amd64", "depends": [], "recommends": [],
+                "architecture": debarch, "depends": [], "recommends": [],
             },
             "files": {
                 "/usr/bin/flussonix": {
@@ -123,6 +124,38 @@ class PublicationGuardTests(unittest.TestCase):
             },
         }, sort_keys=True) + "\n")
         return [archive, archive_checksum, package, package_checksum, inspection]
+
+    def test_dual_architecture_release_requires_both_and_same_source(self):
+        policy = json.loads((ROOT / ".github/publication/policy.json").read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "x").mkdir(); (root / "a").mkdir()
+            x86 = self.qualified_release_files(root / "x")
+            arm = self.qualified_release_files(root / "a", arch="aarch64")
+            self.assertEqual([], guard.release_errors(policy, "v1.2.3", x86 + arm))
+            self.assertTrue(guard.release_errors(policy, "v1.2.3", x86))
+            self.assertTrue(guard.release_errors(policy, "v1.2.3", x86 + arm[:-1]))
+            report = json.loads(arm[-1].read_text())
+            report["package"]["architecture"] = "amd64"
+            arm[-1].write_text(json.dumps(report))
+            self.assertTrue(guard.release_errors(policy, "v1.2.3", x86 + arm))
+
+    def test_arm64_provenance_requires_both_jobs_and_artifacts(self):
+        run, jobs, artifacts, _, _ = qualified_run_evidence()
+        jobs["total_count"] = 3
+        jobs["jobs"].append({"name":"release_package_arm64", "status":"completed", "conclusion":"success"})
+        artifacts["total_count"] = 2
+        arm = dict(artifacts["artifacts"][0])
+        arm.update(id=78, name=arm["name"]+"-arm64")
+        artifacts["artifacts"].append(arm)
+        result = guard.verify_ci_metadata(run,jobs,artifacts,123,QUALIFIED_TAG,QUALIFIED_SHA,
+                                          "Delitants/FlussoniX","aarch64",True)
+        self.assertIn("aarch64",result[1])
+        self.assertIn("arm64.deb",result[3])
+        jobs["jobs"][-1]["conclusion"] = "failure"
+        with self.assertRaises(ValueError):
+            guard.verify_ci_metadata(run,jobs,artifacts,123,QUALIFIED_TAG,QUALIFIED_SHA,
+                                     "Delitants/FlussoniX","aarch64",True)
 
     @unittest.skipUnless(shutil.which("dpkg-deb"), "requires dpkg-deb")
     def test_release_requires_exact_archive_linked_debian_triple(self):

@@ -199,8 +199,8 @@ def load_archive(archive, digest, revision, current_version):
     if not required <= manifest_files:
         raise ValueError('release archive lacks required package payload')
     actual_architecture = binary_architecture(payload['bin/flussonix'][0])
-    if actual_architecture != architecture or architecture != 'x86_64':
-        raise ValueError('first Debian repository accepts x86_64 release archives only')
+    if actual_architecture != architecture:
+        raise ValueError('release ELF architecture differs from manifest')
     if legacy is not None and legacy.get('iteration') != 1:
         raise ValueError('unsupported legacy package iteration')
     return {
@@ -248,7 +248,7 @@ def elf_dependencies(binary, temporary, allow_empty=False):
     (debian / 'control').write_text(
         'Source: flussonix\nSection: video\nPriority: optional\n'
         'Maintainer: FlussoniX <noreply@flussonix.invalid>\nStandards-Version: 4.6.2\n\n'
-        'Package: flussonix\nArchitecture: amd64\nDescription: dependency probe\n'
+        f'Package: flussonix\nArchitecture: {dict(x86_64="amd64", aarch64="arm64")[binary_architecture(binary)]}\nDescription: dependency probe\n'
     )
     probe = temporary / 'flussonix'
     probe.write_bytes(binary)
@@ -287,9 +287,9 @@ def normalize_tree(root, epoch):
     os.utime(root, (epoch, epoch), follow_symlinks=False)
 
 
-def render_control(version, dependencies):
+def render_control(version, dependencies, architecture="amd64"):
     template = read_regular(DEBIAN / 'control.in', 128 * 1024).decode('utf-8')
-    rendered = template.replace('@VERSION@', version).replace(
+    rendered = template.replace('@ARCHITECTURE@', architecture).replace('@VERSION@', version).replace(
         '@DEPENDS@', ', '.join(dependencies)
     )
     if re.search(r'@[A-Z_]+@', rendered):
@@ -309,6 +309,7 @@ def package(args):
         read_regular(ROOT / 'Cargo.toml', 1024 * 1024).decode('utf-8')
     )['package']['version']
     release = load_archive(args.archive, digest, args.revision, current_version)
+    architecture = {'x86_64': 'amd64', 'aarch64': 'arm64'}[release['architecture']]
     verify_ffmpeg_contract()
     parent = args.output_dir.parent.resolve()
     if not parent.is_dir():
@@ -332,7 +333,7 @@ def package(args):
         control_dir.mkdir(parents=True)
         epoch = release['source_date_epoch']
         install_file(control_dir / 'control', render_control(
-            f"{release['version']}-{args.iteration}", final_dependencies
+            f"{release['version']}-{args.iteration}", final_dependencies, architecture
         ), 0o644, epoch)
         for name in ('preinst', 'postinst', 'prerm', 'postrm'):
             install_file(control_dir / name, read_regular(DEBIAN / name, 128 * 1024), 0o755, epoch)
@@ -361,7 +362,7 @@ def package(args):
             directory.chmod(mode)
         normalize_tree(tree, epoch)
 
-        stem = f"flussonix_{release['version']}-{args.iteration}_amd64.deb"
+        stem = f"flussonix_{release['version']}-{args.iteration}_{architecture}.deb"
         built = temporary / stem
         environment = {**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'TZ': 'UTC', 'LC_ALL': 'C'}
         result = subprocess.run(
@@ -394,7 +395,7 @@ def package(args):
             'package': {
                 'name': 'flussonix',
                 'version': f"{release['version']}-{args.iteration}",
-                'architecture': 'amd64',
+                'architecture': architecture,
                 'depends': final_dependencies,
                 'recommends': RECOMMENDS,
             },

@@ -163,8 +163,8 @@ def verify_package(package):
         'version': package_field(package, 'Version'),
         'architecture': package_field(package, 'Architecture'),
     }
-    if actual['name'] != 'flussonix' or actual['architecture'] != 'amd64':
-        raise ValueError('repository accepts only the flussonix amd64 package')
+    if actual['name'] != 'flussonix' or actual['architecture'] not in ('amd64', 'arm64'):
+        raise ValueError('repository accepts only flussonix amd64 or arm64 packages')
     if any(metadata.get(field) != value for field, value in actual.items()):
         raise ValueError('package metadata differs from its inspection record')
     if not re.fullmatch(r'[0-9][0-9A-Za-z.+:~\-]*', actual['version']):
@@ -275,10 +275,10 @@ def write_file(path, data, mode=0o644):
     path.chmod(mode)
 
 
-def release_metadata(repository, suite):
+def release_metadata(repository, suite, architectures=("amd64",)):
     options = {
         'Origin': 'FlussoniX', 'Label': 'FlussoniX', 'Suite': 'stable',
-        'Codename': suite, 'Architectures': 'amd64', 'Components': 'main',
+        'Codename': suite, 'Architectures': ' '.join(architectures), 'Components': 'main',
         'Description': 'FlussoniX signed package repository',
     }
     arguments = ['/usr/bin/apt-ftparchive']
@@ -351,8 +351,12 @@ def build(args):
         raise ValueError('repository output parent does not exist')
     packages = [verify_package(path) for path in args.package]
     versions = [package['version'] for package in packages]
-    if len(packages) not in (1, 2) or len(set(versions)) != len(versions):
-        raise ValueError('repository requires one or two distinct package versions')
+    identities = [(p['architecture'], p['version']) for p in packages]
+    if not 1 <= len(packages) <= 4 or len(set(identities)) != len(identities):
+        raise ValueError('repository requires unique architecture and version pairs')
+    architectures = sorted({p['architecture'] for p in packages})
+    if any(sum(p['architecture'] == arch for p in packages) > 2 for arch in architectures):
+        raise ValueError('repository accepts at most two versions per architecture')
     signing_home_value = os.environ.get('GNUPGHOME')
     if not signing_home_value:
         raise ValueError('GNUPGHOME must name the isolated signing keyring')
@@ -399,10 +403,16 @@ def build(args):
             packages_index = index if suite == 'noble' else portable_index
             if not packages_index:
                 raise ValueError('a cross-distribution package is required')
-            index_directory = repository / 'dists' / suite / 'main/binary-amd64'
-            write_file(index_directory / 'Packages', packages_index)
-            write_file(index_directory / 'Packages.gz', gzip.compress(packages_index, 9, mtime=0))
-            write_file(repository / 'dists' / suite / 'Release', release_metadata(repository, suite))
+            for arch in architectures:
+                selected = b''.join(stanza + b'\n\n'
+                    for stanza in packages_index.rstrip().split(b'\n\n')
+                    if b'Architecture: ' + arch.encode() in stanza.splitlines())
+                if not selected:
+                    raise ValueError('suite is missing packages for an architecture')
+                index_directory = repository / 'dists' / suite / ('main/binary-' + arch)
+                write_file(index_directory / 'Packages', selected)
+                write_file(index_directory / 'Packages.gz', gzip.compress(selected, 9, mtime=0))
+            write_file(repository / 'dists' / suite / 'Release', release_metadata(repository, suite, architectures))
             sign_release(repository, suite, signing_home, args.signing_fingerprint)
         write_checksums(repository)
         verify_repository(repository, primary_fingerprint, temporary)

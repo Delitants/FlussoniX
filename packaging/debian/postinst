@@ -45,9 +45,11 @@ register_repository() {
   else
     install -m 0644 "$defaults/flussonix-archive-keyring.gpg" "$key"
   fi
+  architecture=$(dpkg --print-architecture)
+  case "$architecture" in amd64|arm64) ;; *) return 0 ;; esac
   staged=$(mktemp "$sources/.flussonix.XXXXXXXX")
   trap 'rm -f -- "$staged"' EXIT
-  sed "s/^Suites: .*/Suites: $suite/" "$defaults/flussonix.sources" > "$staged"
+  sed -e "s/^Suites: .*/Suites: $suite/" -e "s/^Architectures: .*/Architectures: $architecture/" "$defaults/flussonix.sources" > "$staged"
   chmod 0644 "$staged"
   mv -f -- "$staged" "$source"
   trap - EXIT

@@ -3,7 +3,9 @@
   "repository": "Delitants/FlussoniX",
   "baseline": "32d7a7bb6e07fe86ee824393e967ef0704ddb5a8",
   "historical_public_guide_exceptions": {
-    "ee8dde620e4b454e12cf17a523125032d200ab95": ["docs/vendor-replica-discovery.md"]
+    "ee8dde620e4b454e12cf17a523125032d200ab95": [
+      "docs/vendor-replica-discovery.md"
+    ]
   },
   "public_docs": [
     "docs/adaptive-inputs.md",
@@ -39,7 +41,16 @@
     "flussonix_*_amd64.deb",
     "flussonix_*_amd64.deb.sha256",
     "flussonix_*_amd64.deb.inspection.json",
-    "SHA256SUMS"
+    "SHA256SUMS",
+    "flussonix-*-linux-aarch64*.tar.gz",
+    "flussonix-*-linux-aarch64*.tar.gz.sha256",
+    "flussonix_*_arm64.deb",
+    "flussonix_*_arm64.deb.sha256",
+    "flussonix_*_arm64.deb.inspection.json"
   ],
-  "require_debian_package": true
+  "require_debian_package": true,
+  "release_architectures": [
+    "x86_64",
+    "aarch64"
+  ]
 }

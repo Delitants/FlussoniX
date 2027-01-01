@@ -67,11 +67,11 @@ class AptRepositoryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='flussonix-apt-test-')
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
-        self.current = self.package('0.13.0-1')
+        self.current = self.package('0.14.0-1')
         self.previous = self.package('0.12.0-1')
 
-    def package(self, version):
-        build = self.directory / ('build-' + version)
+    def package(self, version, arch='amd64'):
+        build = self.directory / ('build-' + version + '-' + arch)
         control = build / 'DEBIAN'
         executable = build / 'usr/bin/flussonix'
         control.mkdir(parents=True)
@@ -79,13 +79,13 @@ class AptRepositoryTests(unittest.TestCase):
         control.joinpath('control').write_text(
             'Package: flussonix\n'
             f'Version: {version}\n'
-            'Section: video\nPriority: optional\nArchitecture: amd64\n'
+            f'Section: video\nPriority: optional\nArchitecture: {arch}\n'
             'Maintainer: FlussoniX Test <test@flussonix.invalid>\n'
             'Description: repository test fixture\n'
         )
         executable.write_bytes(b'fixture-' + version.encode() + b'\n')
         executable.chmod(0o755)
-        package = self.directory / f'flussonix_{version}_amd64.deb'
+        package = self.directory / f'flussonix_{version}_{arch}.deb'
         subprocess.run(
             ['dpkg-deb', '--root-owner-group', '--build', str(build), str(package)],
             check=True, capture_output=True, text=True, timeout=20,
@@ -100,11 +100,11 @@ class AptRepositoryTests(unittest.TestCase):
                 'sha256': 'a' * 64,
                 'source_revision': 'b' * 40,
                 'version': version.rsplit('-', 1)[0],
-                'architecture': 'x86_64',
+                'architecture': 'x86_64' if arch == 'amd64' else 'aarch64',
                 'legacy': version.startswith('0.10.'),
             },
             'package': {
-                'name': 'flussonix', 'version': version, 'architecture': 'amd64',
+                'name': 'flussonix', 'version': version, 'architecture': arch,
                 'depends': [], 'recommends': [],
             },
             'files': {
@@ -134,6 +134,24 @@ class AptRepositoryTests(unittest.TestCase):
             command, env=self.gpg_env, capture_output=True, text=True, timeout=60,
         )
         return result, destination
+
+    def test_both_architectures_are_signed_and_never_mixed(self):
+        arm = self.package('0.14.0-1', 'arm64')
+        result, repo = self.build([self.current, self.previous, arm])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for suite in ('noble', 'jammy', 'resolute', 'bookworm', 'trixie'):
+            release = repo / 'dists' / suite
+            self.assertIn('Architectures: amd64 arm64\n', (release / 'Release').read_text())
+            self.verify_signatures(repo, suite)
+            for arch in ('amd64', 'arm64'):
+                text = (release / 'main' / ('binary-' + arch) / 'Packages').read_text()
+                self.assertIn(f'Architecture: {arch}\n', text)
+                self.assertNotIn('Architecture: ' + ('amd64' if arch == 'arm64' else 'arm64') + '\n', text)
+                if arch == 'arm64':
+                    self.assertEqual(text.count('Package: flussonix\n'), 1)
+                    self.assertIn(arm.name, text)
+        result, _ = self.build([self.current, arm, arm], output='duplicate')
+        self.assertNotEqual(result.returncode, 0)
 
     def test_builds_deterministic_signed_repository_with_current_and_prior(self):
         first, repository = self.build(output='first')

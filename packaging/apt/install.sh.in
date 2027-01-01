@@ -31,8 +31,11 @@ case "${ID:-}:${VERSION_ID:-}" in
   *) fail 'supported releases are Debian 12 or 13 and Ubuntu 22.04, 24.04 or 26.04' ;;
 esac
 
-[ "$(dpkg --print-architecture)" = amd64 ] ||
-  fail 'only the amd64 architecture is supported by this repository'
+architecture=$(dpkg --print-architecture)
+case "$architecture" in
+  amd64|arm64) ;;
+  *) fail 'supported architectures are amd64 and arm64' ;;
+esac
 
 case "$REPOSITORY_URL" in
   https://*) ;;
@@ -84,7 +87,7 @@ Types: deb
 URIs: ${REPOSITORY_URL}
 Suites: ${suite}
 Components: main
-Architectures: amd64
+Architectures: ${architecture}
 Signed-By: /usr/share/keyrings/flussonix-archive-keyring.gpg
 EOF
 

@@ -7,7 +7,7 @@ official Flussonic components.
 ## Install
 
 Supported on **Debian 12 and 13**, **Ubuntu 22.04**, **Ubuntu 24.04** and
-**Ubuntu 26.04** (amd64). Install FlussoniX,
+**Ubuntu 26.04** (amd64 and ARM64). Install FlussoniX,
 FFmpeg, FFprobe and the required runtime libraries with:
 
 ```bash

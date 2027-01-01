@@ -23,7 +23,7 @@ MAX_CHECKSUM=65536
 MAX_DEBIAN=512*1024*1024
 MAX_DEBIAN_FILES=16384
 MAX_INSPECTION=16*1024*1024
-CHECKSUM_LINE=re.compile(r'[0-9a-fA-F]{64}  (?:[A-Za-z0-9][A-Za-z0-9._+-]*\.tar\.gz(?:\.sha256)?|flussonix_[A-Za-z0-9.+:~+-]+_amd64\.deb(?:\.sha256|\.inspection\.json)?)')
+CHECKSUM_LINE=re.compile(r'[0-9a-fA-F]{64}  (?:[A-Za-z0-9][A-Za-z0-9._+-]*\.tar\.gz(?:\.sha256)?|flussonix_[A-Za-z0-9.+:~+-]+_(?:amd64|arm64)\.deb(?:\.sha256|\.inspection\.json)?)')
 GITHUB_ORIGIN=re.compile(
  r'(?:https://(?:[^@/?#\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)'
  r'([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?',re.I|re.ASCII)
@@ -286,7 +286,7 @@ def release_archive_identity(path):
      or manifest.get('name')!='FlussoniX'
      or not re.fullmatch(r'[0-9][0-9A-Za-z.+~-]*',str(manifest.get('version','')))
      or not re.fullmatch(r'[0-9a-f]{40}',str(manifest.get('source_revision','')))
-     or manifest.get('architecture')!='x86_64'
+     or manifest.get('architecture') not in ('x86_64','aarch64')
      or not isinstance(manifest.get('files'),dict)):
   raise ValueError('release manifest identity is invalid')
  return manifest
@@ -367,7 +367,8 @@ def debian_control(data):
 def package_release_errors(package,checksum,inspection,archive,manifest,version):
  errors=[]
  try:
-  expected_name=f'flussonix_{version}-1_amd64.deb'
+  arch={'x86_64':'amd64','aarch64':'arm64'}[manifest['architecture']]
+  expected_name=f'flussonix_{version}-1_{arch}.deb'
   if package.name!=expected_name or checksum.name!=expected_name+'.sha256' or inspection.name!=expected_name+'.inspection.json':
    raise ValueError('Debian release filenames do not match the release version')
   checksum_problems=checksum_errors(checksum)
@@ -383,15 +384,15 @@ def package_release_errors(package,checksum,inspection,archive,manifest,version)
   if (report.get('format')!=1 or not isinstance(metadata,dict)
       or not isinstance(archive_row,dict) or not isinstance(expected_files,dict)
       or metadata.get('name')!='flussonix' or metadata.get('version')!=version+'-1'
-      or metadata.get('architecture')!='amd64'
+      or metadata.get('architecture')!=arch
       or archive_row.get('sha256')!=archive_digest
       or archive_row.get('source_revision')!=manifest['source_revision']
-      or archive_row.get('version')!=version or archive_row.get('architecture')!='x86_64'):
+      or archive_row.get('version')!=version or archive_row.get('architecture')!=manifest['architecture']):
    raise ValueError('Debian inspection identity differs from the accepted release archive')
   control_tar,data_tar=debian_ar_members(package)
   control=debian_control(tar_regular_files(control_tar,control=True))
   if (control.get('Package')!='flussonix' or control.get('Version')!=version+'-1'
-      or control.get('Architecture')!='amd64'):
+      or control.get('Architecture')!=arch):
    raise ValueError('Debian control identity is invalid')
   dependencies=[value.strip() for value in control.get('Depends','').split(',') if value.strip()]
   recommends=[value.strip() for value in control.get('Recommends','').split(',') if value.strip()]
@@ -448,38 +449,40 @@ def release_errors(policy,tag,assets,notes=None):
    elif matching[0].lower()!=digest:
     errors.append(checksum_file.name+': checksum mismatch for '+name)
  if policy.get('require_debian_package'):
-  expected_package=f'flussonix_{version}-1_amd64.deb'
-  if len(archives)!=1:
-   errors.append('Release must contain exactly one accepted x86_64 archive')
-  if set(packages)!={expected_package}:
-   errors.append('Release must contain exactly one version-matched amd64 Debian package')
-  package_checksum=checksums.get(expected_package+'.sha256')
-  inspection=inspections.get(expected_package+'.inspection.json')
-  if package_checksum is None:errors.append(expected_package+': missing checksum sidecar')
-  if inspection is None:errors.append(expected_package+': missing inspection record')
-  if len(archives)==1 and expected_package in packages and package_checksum and inspection:
-   archive=next(iter(archives.values()))
+  required=policy.get('release_architectures',['x86_64'])
+  expected_packages={f'flussonix_{version}-1_'+{'x86_64':'amd64','aarch64':'arm64'}[a]+'.deb' for a in required}
+  if len(archives)!=len(required) or set(packages)!=expected_packages:
+   errors.append('Release must contain exactly one archive and Debian package per required architecture')
+  found={}
+  for archive in archives.values():
    try:
     manifest=release_archive_identity(archive)
+    arch=manifest['architecture']
+    if arch not in required or arch in found:raise ValueError('Unexpected or duplicated archive architecture')
+    found[arch]=manifest
     if manifest['version']!=version:raise ValueError('release archive version differs from tag')
-    expected_archive=f'flussonix-{version}-linux-x86_64-{manifest["source_revision"][:12]}.tar.gz'
+    expected_archive=f'flussonix-{version}-linux-{arch}-{manifest["source_revision"][:12]}.tar.gz'
     if archive.name!=expected_archive:raise ValueError('release archive filename differs from manifest')
-    errors+=package_release_errors(packages[expected_package],package_checksum,
-                                   inspection,archive,manifest,version)
+    name=f'flussonix_{version}-1_'+{'x86_64':'amd64','aarch64':'arm64'}[arch]+'.deb'
+    if name not in packages or name+'.sha256' not in checksums or name+'.inspection.json' not in inspections:
+     raise ValueError('Missing architecture-matched package or sidecars')
+    errors+=package_release_errors(packages[name],checksums[name+'.sha256'],inspections[name+'.inspection.json'],archive,manifest,version)
    except ValueError as problem:errors.append(archive.name+': '+str(problem))
+  if set(found)!=set(required):errors.append('Missing required archive architecture')
+  if len({m['source_revision'] for m in found.values()})>1:errors.append('Release architectures differ in source revision')
  if notes:
   p=pathlib.Path(notes)
   if p.is_symlink() or not p.is_file() or p.stat().st_size>MAX_TEXT:errors.append('Missing/unsafe release notes')
   else:errors+=text_errors('Release notes',p.read_text(encoding='utf-8'))
  return errors
 
-def verify_ci_metadata(run,jobs,artifacts,run_id,tag,revision,repository):
+def verify_ci_metadata(run,jobs,artifacts,run_id,tag,revision,repository,arch="x86_64",dual=False):
  if not all(isinstance(value,dict) for value in (run,jobs,artifacts)):
   raise ValueError('Qualified CI metadata is invalid')
  version=tag[1:] if tag.startswith('v') else tag
- archive=f'flussonix-{version}-linux-x86_64-{revision[:12]}.tar.gz'
- package=f'flussonix_{version}-1_amd64.deb'
- artifact_name=f'flussonix-candidate-{revision}'
+ archive=f'flussonix-{version}-linux-{arch}-{revision[:12]}.tar.gz'
+ package=f'flussonix_{version}-1_'+{'x86_64':'amd64','aarch64':'arm64'}[arch]+'.deb'
+ artifact_name=f'flussonix-candidate-{revision}'+('-arm64' if arch=='aarch64' else '')
  if (run.get('status')!='completed' or run.get('conclusion')!='success'
      or run.get('event')!='push' or run.get('head_branch')!='main'
      or run.get('head_sha')!=revision or run.get('name')!='check'
@@ -491,15 +494,17 @@ def verify_ci_metadata(run,jobs,artifacts,run_id,tag,revision,repository):
   raise ValueError('Qualified CI run does not match the release source')
  rows=jobs.get('jobs')
  if (not isinstance(rows,list) or jobs.get('total_count')!=len(rows)
-     or len(rows)!=2 or {row.get('name') for row in rows if isinstance(row,dict)}
-     != {'verify','release_package_smoke'}
+     or len(rows)!=(3 if dual else 2) or {row.get('name') for row in rows if isinstance(row,dict)}
+     != ({'verify','release_package_smoke','release_package_arm64'} if dual else {'verify','release_package_smoke'})
      or any(not isinstance(row,dict) or row.get('status')!='completed'
             or row.get('conclusion')!='success' for row in rows)):
   raise ValueError('Qualified CI jobs did not both pass')
  rows=artifacts.get('artifacts')
- if not isinstance(rows,list) or artifacts.get('total_count')!=1 or len(rows)!=1:
+ if not isinstance(rows,list) or artifacts.get('total_count')!=(2 if dual else 1) or len(rows)!=(2 if dual else 1):
   raise ValueError('Qualified CI artifact is missing or ambiguous')
- row=rows[0]
+ matching=[row for row in rows if isinstance(row,dict) and row.get('name')==artifact_name]
+ if len(matching)!=1:raise ValueError('Qualified architecture artifact is missing or ambiguous')
+ row=matching[0]
  if (not isinstance(row,dict) or type(row.get('id')) is not int or row['id']<=0
      or not isinstance(row.get('digest'),str)
      or not re.fullmatch(r'sha256:[0-9a-f]{64}',row['digest'])
@@ -516,9 +521,9 @@ def verify_ci_metadata(run,jobs,artifacts,run_id,tag,revision,repository):
          package+'.inspection.json')
 
 def verify_ci_zip(downloaded,assets,archive,digest,size):
- match=re.fullmatch(r'flussonix-(.+)-linux-x86_64-[0-9a-f]{12}\.tar\.gz',archive)
+ match=re.fullmatch(r'flussonix-(.+)-linux-(x86_64|aarch64)-[0-9a-f]{12}\.tar\.gz',archive)
  if not match:raise ValueError('Qualified CI archive name is invalid')
- package=f'flussonix_{match[1]}-1_amd64.deb'
+ package=f'flussonix_{match[1]}-1_'+{'x86_64':'amd64','aarch64':'arm64'}[match[2]]+'.deb'
  names={archive,archive+'.sha256',package,package+'.sha256',
         package+'.inspection.json'}
  if len(assets)!=5 or {path.name for path in assets}!=names:
@@ -591,14 +596,16 @@ def verify_ci_provenance(repo,policy,tag,assets,run_id):
  run=github_json(repository,root)
  jobs=github_json(repository,root+'/jobs?per_page=100')
  artifacts=github_json(repository,root+'/artifacts?per_page=100')
- metadata=verify_ci_metadata(run,jobs,artifacts,run_id,tag,revision,repository)
- archive=metadata[1]
- artifact=artifacts['artifacts'][0]
+ required=policy.get('release_architectures',['x86_64'])
  common=(pathlib.Path(repo)/git(repo,'rev-parse','--git-common-dir').decode().strip()).resolve()
- with tempfile.TemporaryDirectory(prefix='publication-qualified-',dir=common) as temporary:
-  downloaded=pathlib.Path(temporary)/'artifact.zip'
-  download_ci_zip(repository,artifact['id'],downloaded)
-  verify_ci_zip(downloaded,assets,archive,artifact['digest'],artifact['size_in_bytes'])
+ for arch in required:
+  metadata=verify_ci_metadata(run,jobs,artifacts,run_id,tag,revision,repository,arch,len(required)==2)
+  artifact=next(a for a in artifacts['artifacts'] if a['name']==metadata[0])
+  selected=[p for p in assets if p.name in metadata[1:]]
+  with tempfile.TemporaryDirectory(prefix='publication-qualified-',dir=common) as temporary:
+   downloaded=pathlib.Path(temporary)/'artifact.zip'
+   download_ci_zip(repository,artifact['id'],downloaded)
+   verify_ci_zip(downloaded,selected,metadata[1],artifact['digest'],artifact['size_in_bytes'])
 
 @contextmanager
 def upload_snapshot(repo,policy,tag,assets,notes):
