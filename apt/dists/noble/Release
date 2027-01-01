@@ -1,20 +1,28 @@
-Architectures: amd64
+Architectures: amd64 arm64
 Codename: noble
 Components: main
-Date: Tue, 29 Dec 2026 03:56:57 +0000
+Date: Fri, 01 Jan 2027 21:16:19 +0000
 Description: FlussoniX signed package repository
 Label: FlussoniX
 Origin: FlussoniX
 Suite: stable
 MD5Sum:
- aecff58a0ef28fe10bc4895c73b9f2cd             2014 main/binary-amd64/Packages
- c668cebaf0410a366fd271c746c0d9cd              879 main/binary-amd64/Packages.gz
+ 2f9a6d5813dcf045943962460b89bc25             2044 main/binary-amd64/Packages
+ 0010702192a7a100c2266f0850f34c30              874 main/binary-amd64/Packages.gz
+ 3c1b468dc8d842617c9252189154e467             1022 main/binary-arm64/Packages
+ 76a8d53005eded474344ccfd45521b02              675 main/binary-arm64/Packages.gz
 SHA1:
- 412d8ac85a855a79de0d0966695260cb1b96ee1c             2014 main/binary-amd64/Packages
- ccdb8f5a8ca026d04b448c03bdf4215db4725330              879 main/binary-amd64/Packages.gz
+ c4240bf2a7325a1cd919b62d40b45749504b2e34             2044 main/binary-amd64/Packages
+ d6616f3e838b4a23af89265e78270ce093754db5              874 main/binary-amd64/Packages.gz
+ 46084c19176d06e8fa7d7243489198ef1ee7ff2b             1022 main/binary-arm64/Packages
+ 9e6c939f76423b3d86395a4c8f905d832b5eb871              675 main/binary-arm64/Packages.gz
 SHA256:
- 4d6e4e56ebe34534d9f15bc0fa576ea71bd50601880fc8ded3e4a2da52ac203c             2014 main/binary-amd64/Packages
- 0572a5343ab636fd1ebd0bb9a92ebe2af72304a53e5b03f7a70a754f9f731b92              879 main/binary-amd64/Packages.gz
+ 79d0feda8fd82b6b0d51fe1c299ab6657f269507d6be95eca4c32764adcca24d             2044 main/binary-amd64/Packages
+ 79331765951787fbc3f82466f43fc4de7f6b1a9162f99509c86a3646ebef9718              874 main/binary-amd64/Packages.gz
+ 721c9a6ddbc035e1ee7e4b4533b50ed0ca47ac569b89a0b18934a39c3e128d41             1022 main/binary-arm64/Packages
+ d7da6a84e5eb7fa4d0257c2ee90e0f47d5e12a21ec7677a9d02cfbfd80e1ecd5              675 main/binary-arm64/Packages.gz
 SHA512:
- 9835cdd54d2bb22763d62e7b6f8c9ff3a71541aeaada218f8c2f00cb5d936ad8173cf791080070b57025f2e55d156bc6442b229cf9f539707eb5c36c1e62367b             2014 main/binary-amd64/Packages
- 04ecb49e35ed8211a920d51b47ed42d5b8a646d2c73f8cf1f3542e079184d5cf7a43cd826e65c05a5dbe4b01d49d7b7434ce491742d41ceae5eeacb7ac818653              879 main/binary-amd64/Packages.gz
+ a6ac943bc25ac0ca373eaaffd8f0f39feb2e88d2e357e0d62c2fe5fd949a0107728675b5b60ca009def716aa9c0c06f6538d920eee8660fc1613d17e503dd742             2044 main/binary-amd64/Packages
+ 33060c88e6d5660822622dcfa5f292d5548447f0d65537402e9489690674c9ade92dbd7eb1fa6d8eafde7085b9b05e6bdc199934ab36c0124c1592f9cf823270              874 main/binary-amd64/Packages.gz
+ 903347401a9397828241ca7b5de96ebc2ab36926cd9bc34c4fb0cb4a9584352c093b64aafdf7426affa522d0fa76a59b3fe5b3eb4503daa164b0d61d78a80722             1022 main/binary-arm64/Packages
+ 94a2e5281ebdec4bb304183a398a3e4555d91e190b67131a88279298e50d29db19158b94fd9200b9d0a731dd8ac2b532edae1d31a39351b3ab40b2edd7655d01              675 main/binary-arm64/Packages.gz

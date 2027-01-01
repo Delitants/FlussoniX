@@ -1,0 +1,19 @@
+Package: flussonix
+Architecture: arm64
+Version: 0.14.0-1
+Priority: optional
+Section: video
+Maintainer: FlussoniX Project <noreply@flussonix.invalid>
+Depends: ffmpeg, libsrt1.5-gnutls | libsrt1.4-gnutls (>= 1.4.4), libsrtp2-1, ca-certificates, adduser, init-system-helpers, libc6 (>= 2.34), libgcc-s1 (>= 4.2)
+Recommends: tesseract-ocr, tesseract-ocr-eng, vainfo, intel-gpu-tools, pciutils
+Filename: pool/main/f/flussonix/flussonix_0.14.0-1_arm64.deb
+Size: 6745848
+MD5sum: 144bead35f3dad4000da9bbd84c97129
+SHA1: 690e15af9bbc90b7400997cb9974e1641d4632c6
+SHA256: d7cd9efbd6ca83cbe1c68701f73447f3adbe1b3424555ff1a60a0508c48d0c3c
+SHA512: a16b07a03e148282a86a2ec9140c04a5bc630ccf14ea958cd57e5b59ed3c968ac9cde70ed5f120929c387187b6b0066a1e06bd335aa42fc5fc71b2dd085de7f3
+Homepage: https://github.com/Delitants/FlussoniX
+Description: independent live media server and cluster control plane
+ FlussoniX provides live streaming, transcoding, clustering, authorization,
+ protocol compatibility, and a browser administration interface.
+
