@@ -40,24 +40,25 @@ jobs:
           while IFS= read -r -d '' asset; do
             asset_arguments+=(--asset "$asset")
           done < <(find "$assets" -maxdepth 1 -type f -print0 | sort -z)
-          test "${#asset_arguments[@]}" -eq 10
+          test "${#asset_arguments[@]}" -eq 20
           python3 .github/publication/guard.py release-files \
             --tag "$RELEASE_TAG" "${asset_arguments[@]}"
           mapfile -t inspections < <(find "$assets" -maxdepth 1 -type f \
-            -name 'flussonix_*_amd64.deb.inspection.json')
-          test "${#inspections[@]}" -eq 1
-          test "$(jq -r '.archive.source_revision' "${inspections[0]}")" = \
-            "$(git rev-parse HEAD)"
+            -name 'flussonix_*_*.deb.inspection.json')
+          test "${#inspections[@]}" -eq 2
+          for inspection in "${inspections[@]}"; do
+            test "$(jq -r '.archive.source_revision' "$inspection")" = "$(git rev-parse HEAD)"
+          done
       - name: Verify and retain the previous production package
         run: |
           set -euo pipefail
           prior="$RUNNER_TEMP/prior-package"
           mkdir "$prior"
-          gh release download v0.12.0 --repo "$GITHUB_REPOSITORY" \
-            --pattern 'flussonix_0.12.0-1_amd64.deb*' --dir "$prior"
+          gh release download v0.13.0 --repo "$GITHUB_REPOSITORY" \
+            --pattern 'flussonix_0.13.0-1_amd64.deb*' --dir "$prior"
           cd "$prior"
-          echo '3212e222395642aae4f74c34cfc5aa20ba3b06a41f40a83a55927fd17fdb358f  flussonix_0.12.0-1_amd64.deb' | sha256sum --check
-          sha256sum --check flussonix_0.12.0-1_amd64.deb.sha256
+          echo 'a6772e42cce83ffe40bb4cc54c91af024ff3b86f9ec71b1531c80a5ee081535e  flussonix_0.13.0-1_amd64.deb' | sha256sum --check
+          sha256sum --check flussonix_0.13.0-1_amd64.deb.sha256
       - name: Import protected signing subkey and build repository
         env:
           APT_SIGNING_SUBKEY_B64: ${{ secrets.APT_SIGNING_SUBKEY_B64 }}
@@ -83,13 +84,14 @@ jobs:
             | awk -F: -v expected="$expected_fingerprint" \
                 '$1 == "fpr" && $10 == expected { found = 1 } END { exit !found }'
           mapfile -t current_packages < <(find "$RUNNER_TEMP/release-assets" \
-            -maxdepth 1 -type f -name 'flussonix_*_amd64.deb')
+            -maxdepth 1 -type f -name 'flussonix_*_*.deb')
           mapfile -t prior_packages < <(find "$RUNNER_TEMP/prior-package" \
             -maxdepth 1 -type f -name 'flussonix_*_amd64.deb')
-          test "${#current_packages[@]}" -eq 1
+          test "${#current_packages[@]}" -eq 2
           test "${#prior_packages[@]}" -eq 1
           GNUPGHOME="$signing_home" python3 scripts/build-apt-repository.py \
             --package "${current_packages[0]}" \
+            --package "${current_packages[1]}" \
             --package "${prior_packages[0]}" \
             --public-key packaging/apt/flussonix-archive-keyring.gpg \
             --signing-fingerprint "$expected_fingerprint" \

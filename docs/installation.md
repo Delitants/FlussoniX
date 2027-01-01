@@ -1,7 +1,7 @@
 # Install, update or remove FlussoniX
 
 The signed APT repository supports Debian 12 and 13 and Ubuntu 22.04, 24.04
-and 26.04 on amd64. On Ubuntu, enable Universe for the media libraries.
+and 26.04 on amd64 and ARM64. On Ubuntu, enable Universe for the media libraries.
 The package installs
 FlussoniX, FFmpeg, FFprobe, native SRT/SRTP libraries, the web interface and a
 hardened systemd service. It does not use anything from `/opt/flussonic`.
@@ -65,7 +65,7 @@ Types: deb
 URIs: https://delitants.github.io/FlussoniX/apt
 Suites: $suite
 Components: main
-Architectures: amd64
+Architectures: $(dpkg --print-architecture)
 Signed-By: /usr/share/keyrings/flussonix-archive-keyring.gpg
 EOF
 sudo install -m 0644 "$work/flussonix.sources" \
@@ -156,7 +156,8 @@ replace `/etc/flussonix` or `/var/lib/flussonix`.
 
 ## Qualified rollback
 
-The first Debian, Ubuntu 22.04 and Ubuntu 26.04 package is v0.13.0.
+The first ARM64 package is v0.14.0. The first amd64 package for Debian,
+Ubuntu 22.04 and Ubuntu 26.04 is v0.13.0.
 Earlier packages are available only on Ubuntu 24.04.
 List versions retained by the repository, then install the exact qualified
 version for the release pair:
@@ -221,7 +222,7 @@ qualified package and the release candidate:
 ```bash
 sudo python3 scripts/qualify-apt-install.py \
   --repository /absolute/path/to/signed-apt-repository \
-  --current-version 0.13.0-1 \
+  --current-version 0.14.0-1 \
   --rootfs-dir /var/tmp/flussonix-apt-qualification
 ```
 

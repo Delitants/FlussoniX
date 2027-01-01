@@ -69,3 +69,7 @@ the smoke signals its isolated process group and waits for the daemon to exit
 after each phase.
 
 See [installation and upgrades](installation.md) for the operator workflow.
+
+The ARM64 release uses a native ARM64 CI runner and an Ubuntu 22.04 build
+container. Both architectures receive separate archives and Debian packages.
+The release guard requires both CI artifacts from the same source revision.

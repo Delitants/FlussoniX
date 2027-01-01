@@ -186,13 +186,13 @@ jobs:
           test "${#archives[@]}" -eq 1
           python3 scripts/smoke-release-archive.py --archive "${archives[0]}" \
             --revision "$GITHUB_SHA"
-          baseline_archive="$package_dir/flussonix-0.12.0-linux-x86_64-7c8253742b41.tar.gz"
+          baseline_archive="$package_dir/flussonix-0.13.0-linux-x86_64-c52357adde37.tar.gz"
           curl --fail --location --retry 3 --retry-delay 2 \
             --proto '=https' --proto-redir '=https' --tlsv1.2 \
             --output "$baseline_archive" \
-            https://github.com/Delitants/FlussoniX/releases/download/v0.12.0/flussonix-0.12.0-linux-x86_64-7c8253742b41.tar.gz
+            https://github.com/Delitants/FlussoniX/releases/download/v0.13.0/flussonix-0.13.0-linux-x86_64-c52357adde37.tar.gz
           printf '%s  %s\n' \
-            '7645d4ac7754840f80c6046fd6be56d2b5c52cc85b1cf7e1c2bd17be1fe13490' \
+            'f2971a713648454d5ca47a9e994fae7bd38317b069c7e5173889aff0f7760e5d' \
             "$baseline_archive" | sha256sum --check
           mkdir "$package_dir/previous" "$package_dir/current"
           tar --extract --gzip --file "$baseline_archive" \
@@ -229,6 +229,97 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flussonix-candidate-${{ github.sha }}
+          path: release-candidate/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release_package_arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install standalone media runtime dependencies
+        run: |
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's#http://azure.archive.ubuntu.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' /etc/apt/apt-mirrors.txt
+          fi
+          sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o Acquire::Retries=2 install -y ffmpeg libsrt1.5-gnutls dpkg-dev apt-utils
+      - name: Verify vendor components are absent
+        run: test ! -e /opt/flussonic
+      - name: Verify archive and upgrade smoke helpers
+        run: python3 -m unittest tests.test_release_archive_smoke -v
+      - name: Build release daemon against the oldest supported glibc
+        run: |
+          set -euo pipefail
+          cargo fetch --locked --target aarch64-unknown-linux-gnu
+          rust_root="$(rustc --print sysroot)"
+          mkdir -p target
+          docker run --rm \
+            --mount type=bind,src="$rust_root",dst=/opt/rust,readonly \
+            --mount type=bind,src="$HOME/.cargo/registry",dst=/opt/cargo/registry,readonly \
+            --mount type=bind,src="$PWD",dst=/src,readonly \
+            --mount type=bind,src="$PWD/target",dst=/src/target \
+            -w /src -e CARGO_HOME=/opt/cargo -e CARGO_INCREMENTAL=0 \
+            --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/etc/ssl/certs/ca-certificates.crt,readonly \
+            ubuntu:22.04@sha256:477286735e8d748f06cd3ed2891148bf5cdd1cd1651f1ec6931b79b5d308c056 \
+            bash -ec '
+              sed -i "s|http://archive.ubuntu.com|https://archive.ubuntu.com|g;s|http://security.ubuntu.com|https://security.ubuntu.com|g" /etc/apt/sources.list
+              export PATH=/opt/rust/bin:$PATH DEBIAN_FRONTEND=noninteractive
+              apt-get -o Acquire::Retries=3 update
+              apt-get -o Acquire::Retries=3 install -y --no-install-recommends gcc libc6-dev make binutils
+              cargo build --locked --offline --release
+            '
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build actual admin UI
+        run: npm ci --prefix web && npm run build --prefix web
+      - name: Package and start exact release archive
+        run: |
+          set -euo pipefail
+          package_dir=$(mktemp -d "$RUNNER_TEMP/flussonix-package.XXXXXXXX")
+          trap 'rm -rf "$package_dir"' EXIT
+          python3 scripts/package-preview.py --binary target/release/flussonix \
+            --web-dir web/dist --output-dir "$package_dir" --revision "$GITHUB_SHA"
+          mapfile -t archives < <(find "$package_dir" -maxdepth 1 -type f -name '*.tar.gz')
+          test "${#archives[@]}" -eq 1
+          python3 scripts/smoke-release-archive.py --archive "${archives[0]}" \
+            --revision "$GITHUB_SHA"
+          python3 scripts/package-deb.py --archive "${archives[0]}" \
+            --checksum "${archives[0]}.sha256" \
+            --output-dir "$package_dir/debian" --revision "$GITHUB_SHA"
+          mapfile -t debs < <(find "$package_dir/debian" -maxdepth 1 -type f -name '*.deb')
+          test "${#debs[@]}" -eq 1
+          test -f "${debs[0]}.sha256"
+          test -f "${debs[0]}.inspection.json"
+          dpkg-deb --info "${debs[0]}" >/dev/null
+          libc_floor=$(dpkg-deb -f "${debs[0]}" Depends | sed -nE 's/.*libc6 \(>= ([0-9.]+)\).*/\1/p')
+          test -n "$libc_floor"
+          dpkg --compare-versions "$libc_floor" le 2.35
+          python3 -m unittest tests.test_install_script -v
+          mkdir "$GITHUB_WORKSPACE/release-candidate"
+          cp -- "${archives[0]}" "${archives[0]}.sha256" \
+            "${debs[0]}" "${debs[0]}.sha256" "${debs[0]}.inspection.json" \
+            "$GITHUB_WORKSPACE/release-candidate/"
+          test "$(find "$GITHUB_WORKSPACE/release-candidate" -maxdepth 1 -type f | wc -l)" -eq 5
+          test "$(find "$GITHUB_WORKSPACE/release-candidate" -maxdepth 1 -type f -name '*.deb.inspection.json' | wc -l)" -eq 1
+          (cd "$GITHUB_WORKSPACE/release-candidate" && \
+            sha256sum --check -- "$(basename -- "${archives[0]}.sha256")" \
+              "$(basename -- "${debs[0]}.sha256")")
+      - name: Verify package on all five ARM64 distributions
+        run: bash scripts/qualify-arm64-containers.sh release-candidate/*.deb
+      - name: Retain exact tested archive and Debian package for isolated qualification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flussonix-candidate-${{ github.sha }}-arm64
           path: release-candidate/
           if-no-files-found: error
           retention-days: 1

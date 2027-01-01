@@ -24,7 +24,7 @@ import urllib.request
 
 SUITE = 'noble'
 ARCHITECTURE = 'amd64'
-PRIOR_VERSION = '0.12.0-1'
+PRIOR_VERSION = '0.13.0-1'
 MACHINE_SCENARIOS = (
     'fresh-default',
     'fresh-no-start',
@@ -818,7 +818,7 @@ def parser():
     source = command.add_mutually_exclusive_group(required=True)
     source.add_argument('--repository', type=Path, help='local signed APT repository')
     source.add_argument('--public-url', help='published HTTPS APT repository root')
-    command.add_argument('--current-version', required=True, help='current Debian version, e.g. 0.13.0-1')
+    command.add_argument('--current-version', required=True, help='current Debian version, e.g. 0.14.0-1')
     command.add_argument('--rootfs-dir', required=True, type=Path, help='new disposable root directory')
     command.add_argument('--result-file', type=Path, help='owner-only JSON result outside the rootfs')
     command.add_argument(

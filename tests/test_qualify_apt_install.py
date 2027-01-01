@@ -54,8 +54,8 @@ class AptQualificationTests(unittest.TestCase):
         self.repository.joinpath('dists/noble/InRelease').write_text('signed\n')
         self.repository.joinpath('flussonix-archive-keyring.gpg').write_bytes(b'key')
         index.write_text(
-            'Package: flussonix\nVersion: 0.12.0-1\nArchitecture: amd64\n\n'
             'Package: flussonix\nVersion: 0.13.0-1\nArchitecture: amd64\n\n'
+            'Package: flussonix\nVersion: 0.14.0-1\nArchitecture: amd64\n\n'
         )
         self.rootfs = self.directory / 'qualification-root'
         self.result = self.directory / 'result.json'
@@ -65,7 +65,7 @@ class AptQualificationTests(unittest.TestCase):
         values = {
             'repository': self.repository,
             'public_url': None,
-            'current_version': '0.13.0-1',
+            'current_version': '0.14.0-1',
             'rootfs_dir': self.rootfs,
             'result_file': self.result,
             'keep_on_failure': False,
@@ -96,7 +96,7 @@ class AptQualificationTests(unittest.TestCase):
             (release, release.read_text(), release.read_text().replace('noble', 'jammy')),
             (release, release.read_text(), release.read_text().replace('amd64', 'arm64')),
             (packages, packages.read_text(), packages.read_text().replace(
-                'Version: 0.12.0-1', 'Version: 0.9.0-1')),
+                'Version: 0.13.0-1', 'Version: 0.9.0-1')),
         ):
             with self.subTest(changed=changed):
                 target.write_text(changed)
@@ -182,7 +182,7 @@ class AptQualificationTests(unittest.TestCase):
         for value in (
             'signature-rejection', 'fresh-init', 'fresh-reboot',
             'no-start-init', 'ffmpeg', 'ffprobe', 'libsrt1.5-gnutls',
-            'libsrtp2-1', 'adduser', 'dbus', '0.12.0-1', '0.13.0-1', 'rollback',
+            'libsrtp2-1', 'adduser', 'dbus', '0.13.0-1', '0.14.0-1', 'rollback',
             'active-enabled', 'active-disabled',
             'inactive-enabled', 'inactive-disabled',
         ):
